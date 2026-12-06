@@ -3,23 +3,31 @@ import {
   BsFillArrowLeftCircleFill,
   BsFillArrowRightCircleFill,
   BsYoutube,
+  BsCheckCircleFill,
+  BsPlayCircleFill,
 } from "react-icons/bs";
+import { AiOutlineClose } from "react-icons/ai";
 
 import "./style.scss";
 
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import {
-  searchSoundtrackAlbums,
-  fetchAlbumTracks,
-} from "../../../utils/soundtrack";
+  searchMovieSoundtrack,
+  searchSoundtrackTracks,
+  formatViewCount,
+  parseDuration,
+  isYouTubeConfigured,
+} from "../../../utils/features/youtubeSoundtrack";
 
 const SongsSection = ({ mediaTitle, movieDetails }) => {
-  const [albums, setAlbums] = useState([]);
+  const [soundtracks, setSoundtracks] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedAlbum, setSelectedAlbum] = useState(null);
+  const [activeTab, setActiveTab] = useState("albums");
   const [tracks, setTracks] = useState([]);
-  const [tracksLoading, setTracksLoading] = useState(false);
-  const [showPopup, setShowPopup] = useState(false);
+
+  const [showYouTubeModal, setShowYouTubeModal] = useState(false);
+  const [currentVideo, setCurrentVideo] = useState(null);
+  const [autoplay, setAutoplay] = useState(true);
 
   const carouselContainer = useRef();
   const [showLeftArrow, setShowLeftArrow] = useState(false);
@@ -37,22 +45,32 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
   useEffect(() => {
     let isMounted = true;
 
-    const loadAlbums = async () => {
-      if (mediaTitle) {
+    const loadSoundtracks = async () => {
+      if (mediaTitle && isYouTubeConfigured()) {
         setLoading(true);
         try {
           const releaseDate =
             movieDetails?.release_date || movieDetails?.first_air_date;
           const releaseYear = releaseDate
-            ? new Date(releaseDate).getFullYear()
-            : null;
+            ? new Date(releaseDate).getFullYear().toString()
+            : "";
 
-          const results = await searchSoundtrackAlbums(mediaTitle, releaseYear);
+          const composer =
+            movieDetails?.credits?.crew?.find(
+              (person) => person.job === "Original Music Composer",
+            )?.name || "";
+
+          const [albumResults, trackResults] = await Promise.all([
+            searchMovieSoundtrack(mediaTitle, releaseYear, composer),
+            searchSoundtrackTracks(mediaTitle, releaseYear),
+          ]);
+
           if (isMounted) {
-            setAlbums(results);
+            setSoundtracks(albumResults);
+            setTracks(trackResults);
           }
         } catch (error) {
-          console.error("[SOUNDTRACK] Failed to load albums:", error);
+          console.error("[SOUNDTRACK] Failed to load soundtracks:", error);
         } finally {
           if (isMounted) {
             setLoading(false);
@@ -61,7 +79,7 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
       }
     };
 
-    loadAlbums();
+    loadSoundtracks();
 
     return () => {
       isMounted = false;
@@ -70,7 +88,7 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
 
   useEffect(() => {
     const container = carouselContainer.current;
-    if (container && albums.length > 0) {
+    if (container && (soundtracks.length > 0 || tracks.length > 0)) {
       const timer = setTimeout(checkScrollPosition, 100);
 
       container.addEventListener("scroll", checkScrollPosition);
@@ -82,7 +100,7 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
         window.removeEventListener("resize", checkScrollPosition);
       };
     }
-  }, [albums, loading]);
+  }, [soundtracks, tracks, loading, activeTab]);
 
   const navigate = (direction) => {
     const container = carouselContainer.current;
@@ -99,30 +117,24 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
     }
   };
 
-  const handleAlbumClick = async (album) => {
-    setSelectedAlbum(album);
-    setShowPopup(true);
-    setTracksLoading(true);
-    try {
-      const tracksData = await fetchAlbumTracks(album.id);
-      setTracks(tracksData);
-    } catch (error) {
-      console.error("[SOUNDTRACK] Failed to load tracks:", error);
-      setTracks([]);
-    } finally {
-      setTracksLoading(false);
-    }
+  const handleVideoClick = (video) => {
+    setCurrentVideo(video);
+    setShowYouTubeModal(true);
   };
 
-  const handleClosePopup = () => {
-    setShowPopup(false);
-    setSelectedAlbum(null);
-    setTracks([]);
+  const handleCloseYouTubeModal = () => {
+    setShowYouTubeModal(false);
+    setCurrentVideo(null);
   };
 
-  const handleFallbackImage = (e) => {
-    e.target.src =
-      "https://images.unsplash.com/photo-1506157786151-b8491531f063?q=80&w=250&auto=format&fit=crop";
+  const isOfficialChannel = (channelTitle) => {
+    const official = channelTitle.toLowerCase();
+    return (
+      official.includes("official") ||
+      official.includes("vevo") ||
+      official.includes("records") ||
+      official.includes("music")
+    );
   };
 
   const skeleton = () => {
@@ -137,13 +149,58 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
     );
   };
 
+  if (!isYouTubeConfigured()) {
+    return (
+      <div className="songsSection">
+        <ContentWrapper>
+          <div className="sectionHeading">🎵 Movie Soundtracks</div>
+          <div className="albumsEmpty">
+            <div className="noAlbums">
+              <div className="noAlbumsIcon">⚠️</div>
+              <div className="noAlbumsText">YouTube API Not Configured</div>
+              <div className="noAlbumsSubtext">
+                Please add VITE_YOUTUBE_API_KEY to your .env file
+              </div>
+            </div>
+          </div>
+        </ContentWrapper>
+      </div>
+    );
+  }
+
+  const showQuotaExceeded =
+    !loading && soundtracks.length === 0 && tracks.length === 0;
+
+  const currentItems = activeTab === "albums" ? soundtracks : tracks;
+
   return (
     <div className="songsSection">
       <ContentWrapper>
         <div className="sectionHeading">🎵 Movie Soundtracks</div>
 
+        <div className="soundtrackTabs">
+          <button
+            className={`tabButton ${activeTab === "albums" ? "active" : ""}`}
+            onClick={() => setActiveTab("albums")}
+          >
+            🎼 Full Albums
+            {soundtracks.length > 0 && (
+              <span className="tabCount">{soundtracks.length}</span>
+            )}
+          </button>
+          <button
+            className={`tabButton ${activeTab === "tracks" ? "active" : ""}`}
+            onClick={() => setActiveTab("tracks")}
+          >
+            🎵 Individual Tracks
+            {tracks.length > 0 && (
+              <span className="tabCount">{tracks.length}</span>
+            )}
+          </button>
+        </div>
+
         {!loading ? (
-          albums && albums.length > 0 ? (
+          currentItems && currentItems.length > 0 ? (
             <div className="albumsCarouselWrapper">
               <BsFillArrowLeftCircleFill
                 className={`carouselLeftNav arrow ${!showLeftArrow ? "disabled" : ""}`}
@@ -154,47 +211,86 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
                 onClick={() => navigate("right")}
               />
               <div className="albumsGrid" ref={carouselContainer}>
-                {albums.map((album, index) => (
+                {currentItems.map((item, index) => (
                   <div
-                    key={album.id}
-                    className="albumItem"
-                    onClick={() => handleAlbumClick(album)}
+                    key={item.id}
+                    className="albumItem youtubeVideoItem"
+                    onClick={() => handleVideoClick(item)}
                   >
                     <div className="posterBlock">
                       <img
-                        src={album.coverUrl}
-                        alt={album.title}
-                        onError={handleFallbackImage}
+                        src={item.thumbnailHigh || item.thumbnail}
+                        alt={item.title}
                         loading="lazy"
                       />
-                      <div className={`matchRankContainer ${index === 0 ? "highest" : ""}`}>
-                        <span className="rankCircle">{index + 1}</span>
-                        {index === 0 && <span className="bestMatchText">Best Match</span>}
-                      </div>
+
+                      {isOfficialChannel(item.channelTitle) && (
+                        <div className="officialBadge">
+                          <BsCheckCircleFill /> Official
+                        </div>
+                      )}
+
                       <div className="playOverlay">
-                        <span className="playIcon">🔍 View Tracks</span>
+                        <BsPlayCircleFill className="playIcon" />
+                        <span className="playText">Play on YouTube</span>
+                      </div>
+
+                      {item.stats?.duration && (
+                        <div className="durationBadge">
+                          {parseDuration(item.stats.duration)}
+                        </div>
+                      )}
+
+                      <div
+                        className={`matchRankContainer ${index === 0 ? "highest" : ""}`}
+                      >
+                        <span className="rankCircle">{index + 1}</span>
+                        {index === 0 && (
+                          <span className="bestMatchText">Top Match</span>
+                        )}
                       </div>
                     </div>
+
                     <div className="textBlock">
-                      <div className="albumTitle">{album.title}</div>
-                      <div className="albumArtist">{album.artist}</div>
-                      <div className="albumMeta">
-                        <span className="trackCount">{album.trackCount} Tracks</span>
+                      <div className="albumTitle" title={item.title}>
+                        {item.title}
                       </div>
+                      <div className="albumArtist">
+                        <BsYoutube className="ytChannelIcon" />
+                        {item.channelTitle}
+                      </div>
+                      {item.stats?.viewCount && (
+                        <div className="albumMeta">
+                          <span className="viewCount">
+                            👁️ {formatViewCount(item.stats.viewCount)}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          ) : showQuotaExceeded ? (
+            <div className="albumsEmpty">
+              <div className="noAlbums">
+                <div className="noAlbumsIcon">🎵</div>
+                <div className="noAlbumsText">
+                  Soundtracks Temporarily Unavailable
+                </div>
+                <div className="noAlbumsSubtext">
+                  We're experiencing high demand. Please check back in a little
+                  while!
+                </div>
               </div>
             </div>
           ) : (
             <div className="albumsEmpty">
               <div className="noAlbums">
                 <div className="noAlbumsIcon">🎵</div>
-                <div className="noAlbumsText">
-                  Soundtrack information unavailable
-                </div>
+                <div className="noAlbumsText">No Soundtracks Found</div>
                 <div className="noAlbumsSubtext">
-                  This title does not have a catalogued release yet.
+                  No official soundtrack videos available for this title.
                 </div>
               </div>
             </div>
@@ -210,159 +306,70 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
         )}
       </ContentWrapper>
 
-      {showPopup && selectedAlbum && (
-        <div className="popupOverlay" onClick={handleClosePopup}>
-          <div className="popupContent" onClick={(e) => e.stopPropagation()}>
-            <button className="closeBtn" onClick={handleClosePopup}>
-              ×
+      {showYouTubeModal && currentVideo && (
+        <div className="youtubeModalOverlay" onClick={handleCloseYouTubeModal}>
+          <div
+            className="youtubeModalContent"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button className="closeBtn" onClick={handleCloseYouTubeModal}>
+              <AiOutlineClose />
             </button>
 
-            <div className="popupHeader">
-              <div className="popupAlbumImage">
-                <img
-                  src={selectedAlbum.coverUrl}
-                  alt={selectedAlbum.title}
-                  onError={handleFallbackImage}
-                />
-              </div>
-              <div className="popupAlbumInfo">
-                <h3>{selectedAlbum.title}</h3>
-                <p className="artistName">
-                  Composer/Artist: {selectedAlbum.artist}
-                </p>
-                <p className="releaseDate">
-                  Released: {selectedAlbum.releaseDate}
-                </p>
-                <p className="trackCount">
-                  Total Tracks: {selectedAlbum.trackCount}
-                </p>
+            <div className="youtubeModalHeader">
+              <div className="channelInfo">
+                <BsYoutube className="ytIcon" />
+                <span>{currentVideo.channelTitle}</span>
+                {isOfficialChannel(currentVideo.channelTitle) && (
+                  <BsCheckCircleFill className="verifiedIcon" />
+                )}
               </div>
             </div>
 
-            <div className="popupTracksList">
-              <h4>🎵 Tracklist</h4>
-              {tracksLoading ? (
-                <div className="tracksLoading">
-                  <div className="loadingSpinner"></div>
-                  <p>Loading tracks from MusicBrainz...</p>
-                </div>
-              ) : tracks.length > 0 ? (
-                <div className="tracksTable">
-                  <div className="tableHeader">
-                    <span className="colNum">#</span>
-                    <span className="colTitle">Title</span>
-                    <span className="colArtist">Artist</span>
-                    <span className="colDuration">Duration</span>
-                    <span className="colAction">Listen</span>
-                  </div>
-                  <div className="tableBody">
-                    {tracks.map((track) => {
-                      const query = `"${mediaTitle}" "${track.title}" official soundtrack`;
-                      const fallbackUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+            <div className="youtubePlayerContainer">
+              <iframe
+                src={`https://www.youtube.com/embed/${currentVideo.id}?autoplay=${autoplay ? 1 : 0}&rel=0&modestbranding=1`}
+                title={currentVideo.title}
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              ></iframe>
+            </div>
 
-                      const handlePlayClick = async (e) => {
-                        e.preventDefault();
-
-                        const newTab = window.open("about:blank", "_blank");
-                        newTab.document.write(`
-                            <html>
-                              <head>
-                                <title>Loading Soundtrack...</title>
-                                <style>
-                                  body {
-                                    background: #0b1528;
-                                    color: white;
-                                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-                                    display: flex;
-                                    flex-direction: column;
-                                    align-items: center;
-                                    justify-content: center;
-                                    height: 100vh;
-                                    margin: 0;
-                                    text-align: center;
-                                  }
-                                  .spinner {
-                                    width: 50px;
-                                    height: 50px;
-                                    border: 4px solid rgba(255, 255, 255, 0.1);
-                                    border-top-color: #ff2a74;
-                                    border-radius: 50%;
-                                    animation: spin 1s linear infinite;
-                                    margin-bottom: 20px;
-                                  }
-                                  @keyframes spin {
-                                    to { transform: rotate(360deg); }
-                                  }
-                                  h2 { font-weight: 600; margin-bottom: 8px; }
-                                  p { color: rgba(255, 255, 255, 0.6); font-size: 14px; }
-                                </style>
-                              </head>
-                              <body>
-                                <div class="spinner"></div>
-                                  <h2>Finding Direct Video</h2>
-                                  <p>Resolving "${track.title}" on YouTube...</p>
-                              </body>
-                            </html>
-                          `);
-                        newTab.document.close();
-
-                        try {
-                          const searchUrl = `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`;
-                          const response = await fetch(searchUrl);
-                          const data = await response.json();
-
-                          const firstVideo = data?.items?.find(
-                            (item) => item.type === "stream",
-                          );
-                          if (firstVideo && firstVideo.url) {
-                            const videoId = firstVideo.url.split("v=")[1];
-                            if (videoId) {
-                              newTab.location.href = `https://www.youtube.com/watch?v=${videoId}`;
-                              return;
-                            }
-                          }
-                          newTab.location.href = fallbackUrl;
-                        } catch (error) {
-                          console.warn(
-                            "[YOUTUBE DIRECT] Resolution failed, falling back to search:",
-                            error,
-                          );
-                          newTab.location.href = fallbackUrl;
-                        }
-                      };
-
-                      return (
-                        <div key={track.id} className="trackRow">
-                          <span className="colNum">{track.position}</span>
-                          <span className="colTitle">{track.title}</span>
-                          <span className="colArtist">{track.artist}</span>
-                          <span className="colDuration">{track.duration}</span>
-                          <span className="colAction">
-                            <a
-                              href={fallbackUrl}
-                              onClick={handlePlayClick}
-                              className="youtubeListenBtn"
-                            >
-                              <BsYoutube className="ytIcon" /> Play
-                            </a>
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <div className="noTracks">
-                  <p>No track details available for this release.</p>
+            <div className="youtubeModalInfo">
+              {currentVideo.stats?.viewCount && (
+                <div className="infoItem">
+                  <span className="infoLabel">👁️ Views:</span>
+                  <span className="infoValue">
+                    {formatViewCount(currentVideo.stats.viewCount)}
+                  </span>
                 </div>
               )}
+              {currentVideo.stats?.duration && (
+                <div className="infoItem">
+                  <span className="infoLabel">⏱️ Duration:</span>
+                  <span className="infoValue">
+                    {parseDuration(currentVideo.stats.duration)}
+                  </span>
+                </div>
+              )}
+              <div className="infoItem">
+                <span className="infoLabel">📅 Published:</span>
+                <span className="infoValue">
+                  {new Date(currentVideo.publishedAt).toLocaleDateString()}
+                </span>
+              </div>
             </div>
 
-            <div className="popupFooter">
-              <p>
-                Music metadata sourced from MusicBrainz. Cover art from Cover
-                Art Archive.
-              </p>
+            <div className="youtubeModalFooter">
+              <a
+                href={currentVideo.videoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="watchOnYouTubeBtn"
+              >
+                <BsYoutube /> Watch on YouTube
+              </a>
             </div>
           </div>
         </div>

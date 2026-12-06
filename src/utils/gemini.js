@@ -14,6 +14,7 @@ if (!GEMINI_API_KEY) {
 }
 
 const genAI = GEMINI_API_KEY ? new GoogleGenerativeAI(GEMINI_API_KEY) : null;
+const inFlightSpelling = new Map();
 
 export const GENRE_MAP = {
   action: 28,
@@ -47,9 +48,10 @@ const cleanJsonResponse = (text) => {
 const correctSpelling = async (query) => {
   if (!query) return query;
   const trimmed = query.trim();
-  if (!trimmed) return query;
+  if (trimmed.length < 3) return query;
 
-  const cacheKey = `cinemate_spelling_${trimmed.toLowerCase()}`;
+  const normalizedKey = trimmed.toLowerCase();
+  const cacheKey = `cinemate_spelling_${normalizedKey}`;
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -59,12 +61,24 @@ const correctSpelling = async (query) => {
     console.warn("Error reading spelling cache:", e);
   }
 
-  if (!geminiAvailable || !genAI) {
+  if (
+    !geminiAvailable ||
+    !genAI ||
+    Date.now() - lastErrorTime < ERROR_COOLDOWN
+  ) {
     return query;
+  }
+
+  if (inFlightSpelling.has(normalizedKey)) {
+    return inFlightSpelling.get(normalizedKey);
   }
 
   const model = genAI.getGenerativeModel({
     model: "models/gemini-2.5-flash",
+    generationConfig: {
+      maxOutputTokens: 40,
+      temperature: 0,
+    },
     safetySettings: [
       {
         category: "HARM_CATEGORY_HARASSMENT",
@@ -85,32 +99,44 @@ const correctSpelling = async (query) => {
     ],
   });
 
-  const prompt = `Correct any spelling mistakes in this movie/TV search query: "${trimmed}". 
-  If there are no spelling mistakes, return the original query exactly as is.
-  Return only the corrected query text, nothing else.`;
+  const prompt = `Correct any spelling mistakes in this movie/TV search query: "${trimmed}". If already valid, return it unchanged. Output only the query text.`;
 
-  try {
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const corrected = response.text().trim();
-    const finalResult = corrected || trimmed;
-
+  const promise = (async () => {
     try {
-      localStorage.setItem(cacheKey, finalResult);
-    } catch (e) {}
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      const corrected = response.text().trim();
+      const finalResult = corrected || trimmed;
 
-    return finalResult;
-  } catch (error) {
-    console.error("AI Spelling correction error:", error);
-    if (
-      error?.message?.includes("API key") ||
-      error?.status === 403 ||
-      error?.status === 400
-    ) {
-      geminiAvailable = false;
+      try {
+        localStorage.setItem(cacheKey, finalResult);
+      } catch (e) {}
+
+      return finalResult;
+    } catch (error) {
+      lastErrorTime = Date.now();
+      if (
+        !error?.message?.includes("API key") &&
+        error?.status !== 403 &&
+        error?.status !== 400
+      ) {
+        console.error("AI Spelling correction error:", error);
+      }
+      if (
+        error?.message?.includes("API key") ||
+        error?.status === 403 ||
+        error?.status === 400
+      ) {
+        geminiAvailable = false;
+      }
+      return query;
+    } finally {
+      inFlightSpelling.delete(normalizedKey);
     }
-    return query;
-  }
+  })();
+
+  inFlightSpelling.set(normalizedKey, promise);
+  return promise;
 };
 
 const convertToTMDBParams = (geminiResponse) => {
@@ -241,7 +267,13 @@ const extractSearchParams = async (query) => {
     };
   } catch (error) {
     lastErrorTime = now;
-    console.error("AI extraction error:", error);
+    if (
+      !error?.message?.includes("API key") &&
+      error?.status !== 403 &&
+      error?.status !== 400
+    ) {
+      console.error("AI extraction error:", error);
+    }
     if (
       error?.message?.includes("API key") ||
       error?.status === 403 ||
@@ -267,157 +299,6 @@ const extractSearchParams = async (query) => {
       },
       fallback: true,
     };
-  }
-};
-
-const generateTrivia = async (movieTitle, movieOverview) => {
-  if (!geminiAvailable || !genAI) {
-    return null;
-  }
-
-  const model = genAI.getGenerativeModel({
-    model: "models/gemini-2.5-flash",
-    safetySettings: [
-      {
-        category: "HARM_CATEGORY_HARASSMENT",
-        threshold: "BLOCK_NONE",
-      },
-    ],
-  });
-
-  const prompt = `Generate 5-8 interesting behind-the-scenes trivia/facts about "${movieTitle}" (Overview: "${movieOverview}").
-  CRITICAL: Do NOT hallucinate. Only include 100% real, verified behind-the-scenes facts. If you do not have verified real trivia for this title, return an empty array [].
-  Return ONLY a JSON array of objects:
-  [
-    {
-      "id": "t1",
-      "text": "Factual trivia text",
-      "type": "filming" // must be one of: development, casting, music, legacy, filming
-    }
-  ]`;
-
-  try {
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    let text = response.text().trim();
-
-    const cleanedResponse = cleanJsonResponse(text);
-
-    let parsedResponse;
-    try {
-      parsedResponse = JSON.parse(cleanedResponse);
-    } catch (parseError) {
-      const jsonStart = text.indexOf("[");
-      const jsonEnd = text.lastIndexOf("]") + 1;
-      if (jsonStart !== -1 && jsonEnd > jsonStart) {
-        const jsonText = text.substring(jsonStart, jsonEnd);
-        parsedResponse = JSON.parse(jsonText);
-      } else {
-        throw parseError;
-      }
-    }
-
-    if (!Array.isArray(parsedResponse)) {
-      throw new Error("Invalid response structure");
-    }
-
-    return {
-      id: Date.now(),
-      results: parsedResponse,
-    };
-  } catch (error) {
-    console.error("Error generating trivia:", error);
-    if (
-      error?.message?.includes("API key") ||
-      error?.status === 403 ||
-      error?.status === 400
-    ) {
-      geminiAvailable = false;
-    }
-    return null;
-  }
-};
-
-const generateMemorableQuotes = async (
-  movieTitle,
-  movieOverview,
-  genres = [],
-) => {
-  if (!geminiAvailable || !genAI) {
-    return null;
-  }
-
-  const model = genAI.getGenerativeModel({
-    model: "models/gemini-2.5-flash",
-    safetySettings: [
-      {
-        category: "HARM_CATEGORY_HARASSMENT",
-        threshold: "BLOCK_NONE",
-      },
-      {
-        category: "HARM_CATEGORY_HATE_SPEECH",
-        threshold: "BLOCK_NONE",
-      },
-      {
-        category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-        threshold: "BLOCK_NONE",
-      },
-      {
-        category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-        threshold: "BLOCK_NONE",
-      },
-    ],
-  });
-
-  const genreNames = genres.map((g) => g.name).join(", ");
-
-  const prompt = `Generate 5-8 memorable, iconic dialogue quotes from "${movieTitle}" (Overview: "${movieOverview}", Genres: ${genreNames}).
-  CRITICAL: Do NOT invent or paraphrase. Only include 100% real, accurate dialogue spoken in this title. If you do not have verified quotes, return [].
-  Return ONLY a JSON array of objects:
-  [
-    {
-      "quote": "Exact dialogue quote",
-      "character": "Character Name"
-    }
-  ]`;
-
-  try {
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text().trim();
-
-    let parsedResponse;
-    try {
-      parsedResponse = JSON.parse(text);
-    } catch (parseError) {
-      const jsonStart = text.indexOf("[");
-      const jsonEnd = text.lastIndexOf("]") + 1;
-      if (jsonStart !== -1 && jsonEnd > jsonStart) {
-        const jsonText = text.substring(jsonStart, jsonEnd);
-        parsedResponse = JSON.parse(jsonText);
-      } else {
-        throw parseError;
-      }
-    }
-
-    if (!Array.isArray(parsedResponse)) {
-      throw new Error("Invalid response structure");
-    }
-
-    return {
-      id: Date.now(),
-      results: parsedResponse,
-    };
-  } catch (error) {
-    console.error("Error generating memorable quotes:", error);
-    if (
-      error?.message?.includes("API key") ||
-      error?.status === 403 ||
-      error?.status === 400
-    ) {
-      geminiAvailable = false;
-    }
-    return null;
   }
 };
 
@@ -561,7 +442,13 @@ Return only the JSON array, nothing else.
       milestones: parsedResponse,
     };
   } catch (error) {
-    console.error("Error generating actor timeline:", error);
+    if (
+      !error?.message?.includes("API key") &&
+      error?.status !== 403 &&
+      error?.status !== 400
+    ) {
+      console.error("Error generating actor timeline:", error);
+    }
     if (
       error?.message?.includes("API key") ||
       error?.status === 403 ||
@@ -574,58 +461,52 @@ Return only the JSON array, nothing else.
 };
 
 const generateUserInsights = async (summary) => {
-  if (!geminiAvailable || !genAI) {
+  if (
+    !geminiAvailable ||
+    !genAI ||
+    Date.now() - lastErrorTime < ERROR_COOLDOWN
+  ) {
     return null;
   }
 
   const model = genAI.getGenerativeModel({
     model: "models/gemini-2.5-flash",
+    generationConfig: {
+      responseMimeType: "application/json",
+      maxOutputTokens: 550,
+      temperature: 0.3,
+    },
     safetySettings: [
       { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
     ],
   });
 
-  const genreNames = (summary.topGenresById || [])
-    .map((id) => summary.genreIdToName?.[id] || String(id))
-    .join(", ");
-
-  const prompt = `You are an expert movie and TV taste analyst. Using ONLY the structured inputs below, produce concise, useful insights about the user's viewing taste. Do not invent facts.
-
-Speak directly to the user in second person ("you"), never say "this user" or "they". Make the summary vivid but precise. Prefer concrete descriptors.
+  const prompt = `You are a movie and TV taste analyst. Using ONLY the structured user data below, produce concise, accurate taste insights in second person ("you"). Do not invent titles or facts.
 
 INPUT:
 ${JSON.stringify({
   counts: summary.counts,
-  topGenresById: summary.topGenresById,
-  topGenresByName: (summary.topGenresById || []).map(
-    (id) => summary.genreIdToName?.[id] || id,
-  ),
-  sampleTitles: summary.titlesSample?.slice(0, 15) || [],
+  mediaSplit: summary.mediaSplit,
+  averageRating: summary.averageRating,
+  topGenres: summary.topGenresByName,
+  favorites: summary.favoritesSample,
+  watched: summary.watchedSample,
+  watchLater: summary.watchLaterSample,
 })}
 
-Return ONLY valid JSON with this exact schema:
+Return valid JSON matching this schema:
 {
-  "summary": string,                     // 2-4 sentences overview of your taste, use "you"
-  "tasteProfile": {                      // short bullet-like takeaways
-    "vibe": string[],                    // 3-6 items, e.g., "dark & gritty", "uplifting", "mind-bending"
-    "pace": string,                      // "slow-burn" | "balanced" | "fast-paced" (pick one)
-    "prefersSeries": boolean,            // guess from watchLater vs favorites/watched if possible else false
-    "rewatchTendency": "low"|"medium"|"high"
+  "summary": string,
+  "tasteProfile": {
+    "vibe": string[],
+    "pace": "slow-burn" | "balanced" | "fast-paced",
+    "prefersSeries": boolean,
+    "rewatchTendency": "low" | "medium" | "high"
   },
-  "topGenres": [                         // by NAME, descending
-    string
-  ],
-  "suggestedKeywords": [                 // 8-12 short keywords to help discovery
-    string
-  ],
-  "creatorLeanings": {                   // optional light-weight tendencies
-    "directors": string[],
-    "actors": string[]
-  },
-  "diversity": {                         // how varied the taste looks
-    "genreSpread": "narrow"|"mixed"|"broad",
-    "risk": "safe"|"experimental"
-  }
+  "topGenres": string[],
+  "suggestedKeywords": string[],
+  "creatorLeanings": { "directors": string[], "actors": string[] },
+  "diversity": { "genreSpread": "narrow" | "mixed" | "broad", "risk": "safe" | "experimental" }
 }`;
 
   try {
@@ -652,7 +533,14 @@ Return ONLY valid JSON with this exact schema:
 
     return insights;
   } catch (error) {
-    console.error("Error generating user insights:", error);
+    lastErrorTime = Date.now();
+    if (
+      !error?.message?.includes("API key") &&
+      error?.status !== 403 &&
+      error?.status !== 400
+    ) {
+      console.error("Error generating user insights:", error);
+    }
     if (
       error?.message?.includes("API key") ||
       error?.status === 403 ||
@@ -667,8 +555,6 @@ Return ONLY valid JSON with this exact schema:
 export {
   extractSearchParams,
   correctSpelling,
-  generateTrivia,
-  generateMemorableQuotes,
   generateActorTimeline,
   generateUserInsights,
 };

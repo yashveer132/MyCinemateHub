@@ -1,5 +1,8 @@
-const CACHE_PREFIX = "cinemate_quotes_";
-const CACHE_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
+const CACHE_PREFIX = "cinemate_quotes_v2_";
+const CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
+
+const getCacheKey = (id, mediaType = "movie") =>
+  `${CACHE_PREFIX}${mediaType}_${id}`;
 
 
 const cleanExpiredOrExcessCache = () => {
@@ -45,17 +48,18 @@ const cleanExpiredOrExcessCache = () => {
 };
 
 
-export const getQuotesFromCache = (id) => {
+export const getQuotesFromCache = (id, mediaType = "movie") => {
   if (!id) return null;
   try {
-    const itemStr = localStorage.getItem(CACHE_PREFIX + id);
+    const key = getCacheKey(id, mediaType);
+    const itemStr = localStorage.getItem(key);
     if (!itemStr) return null;
 
     const item = JSON.parse(itemStr);
     const now = Date.now();
 
     if (now - item.timestamp > CACHE_TTL) {
-      localStorage.removeItem(CACHE_PREFIX + id);
+      localStorage.removeItem(key);
       return null;
     }
     return item.data;
@@ -66,7 +70,7 @@ export const getQuotesFromCache = (id) => {
 };
 
 
-export const saveQuotesToCache = (id, data) => {
+export const saveQuotesToCache = (id, data, mediaType = "movie") => {
   if (!id || !data) return;
   try {
     cleanExpiredOrExcessCache();
@@ -75,7 +79,7 @@ export const saveQuotesToCache = (id, data) => {
       timestamp: Date.now(),
       data: data,
     };
-    localStorage.setItem(CACHE_PREFIX + id, JSON.stringify(item));
+    localStorage.setItem(getCacheKey(id, mediaType), JSON.stringify(item));
   } catch (e) {
     console.warn("[QUOTES CACHE] Error writing to localStorage:", e);
   }

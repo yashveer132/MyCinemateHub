@@ -7,6 +7,7 @@ import {
 } from "react-icons/bs";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import Img from "../../../components/lazyLoadImage/Img";
+import useCarouselScroll from "../../../hooks/useCarouselScroll";
 import { fetchDataFromApi } from "../../../utils/api";
 import "./style.scss";
 
@@ -16,6 +17,10 @@ const MovieCollections = () => {
   const { url } = useSelector((state) => state.home);
   const navigate = useNavigate();
   const carouselContainer = useRef();
+  const { showLeftArrow, showRightArrow } = useCarouselScroll(
+    carouselContainer,
+    [collections, loading],
+  );
 
   const popularCollectionIds = [
     { id: 1241, name: "Harry Potter Collection" },
@@ -45,14 +50,11 @@ const MovieCollections = () => {
     { id: 2980, name: "Ghostbusters Collection" },
     { id: 9743, name: "The Hangover Collection" },
     { id: 735, name: "The Godfather Collection" },
-    { id: 623, name: "Kung Fu Panda Collection" },
     { id: 137697, name: "Toy Story Collection" },
-
     { id: 528, name: "The Terminator Collection" },
     { id: 448150, name: "Deadpool Collection" },
     { id: 264, name: "Back to the Future Collection" },
     { id: 84, name: "Indiana Jones Collection" },
-    { id: 8528, name: "Mad Max Collection" },
     { id: 8650, name: "Transformers Collection" },
     { id: 31562, name: "The Bourne Collection" },
     { id: 137696, name: "Monsters, Inc. Collection" },
@@ -67,17 +69,7 @@ const MovieCollections = () => {
     { id: 86066, name: "Despicable Me Collection" },
     { id: 313086, name: "The Conjuring Universe" },
     { id: 8918, name: "Ice Age Collection" },
-    { id: 573693, name: "Venom Collection" },
-
-    { id: 100110, name: "Dhoom Collection" },
     { id: 259693, name: "Baahubali Collection" },
-    { id: 474386, name: "Krrish Collection" },
-    { id: 623642, name: "Dabangg Collection" },
-    { id: 434082, name: "Munna Bhai Collection" },
-    { id: 508783, name: "Hera Pheri Collection" },
-    { id: 623474, name: "Housefull Collection" },
-    { id: 436359, name: "Don Collection" },
-    { id: 653880, name: "Stree Collection" },
   ];
 
   useEffect(() => {
@@ -89,7 +81,7 @@ const MovieCollections = () => {
           async (collection) => {
             try {
               const data = await fetchDataFromApi(
-                `/collection/${collection.id}`
+                `/collection/${collection.id}`,
               );
               if (data && data.parts && data.parts.length > 0) {
               } else {
@@ -99,17 +91,17 @@ const MovieCollections = () => {
               console.error(`❌ Error fetching ${collection.name}:`, err);
               return null;
             }
-          }
+          },
         );
 
         const results = await Promise.all(collectionPromises);
 
         const validCollections = results.filter(
-          (item) => item && item.parts && item.parts.length > 0
+          (item) => item && item.parts && item.parts.length > 0,
         );
 
         const sortedCollections = validCollections.sort(
-          (a, b) => b.parts.length - a.parts.length
+          (a, b) => b.parts.length - a.parts.length,
         );
 
         setCollections(sortedCollections);
@@ -158,14 +150,18 @@ const MovieCollections = () => {
         <span className="carouselTitle">Popular Movie Collections</span>
         {collections?.length > 0 && !loading && (
           <>
-            <BsFillArrowLeftCircleFill
-              className="carouselLeftNav arrow"
-              onClick={() => navigation("left")}
-            />
-            <BsFillArrowRightCircleFill
-              className="carouselRighttNav arrow"
-              onClick={() => navigation("right")}
-            />
+            {showLeftArrow && (
+              <BsFillArrowLeftCircleFill
+                className="carouselLeftNav arrow"
+                onClick={() => navigation("left")}
+              />
+            )}
+            {showRightArrow && (
+              <BsFillArrowRightCircleFill
+                className="carouselRighttNav arrow"
+                onClick={() => navigation("right")}
+              />
+            )}
           </>
         )}
 

@@ -8,7 +8,7 @@ import "./style.scss";
 
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import { fetchTriviaFromWikipedia } from "../../../utils/imdbTrivia";
-import { generateTrivia } from "../../../utils/gemini";
+import { fetchIMDbTriviaComplete } from "../../../utils/imdbTriviaScraper";
 import {
   getTriviaFromCache,
   saveTriviaToCache,
@@ -56,19 +56,26 @@ const TriviaSection = ({ movieDetails, mediaType }) => {
           }
 
           let finalTrivia = [];
-          const aiRes = await generateTrivia(
+          const wikiTrivia = await fetchTriviaFromWikipedia(
             title,
-            movieDetails.overview || "",
+            releaseYear,
+            mediaType,
           );
-          if (aiRes && aiRes.results && aiRes.results.length > 0) {
-            finalTrivia = aiRes.results;
-          } else {
-            finalTrivia = await fetchTriviaFromWikipedia(
-              title,
-              releaseYear,
-              mediaType,
-            );
-          }
+
+          const imdbTrivia = await fetchIMDbTriviaComplete(title, releaseYear);
+
+          const allTrivia = [...wikiTrivia, ...imdbTrivia];
+          const seenSignatures = new Set();
+
+          finalTrivia = allTrivia
+            .filter((item) => {
+              const signature = item.text.slice(0, 80).toLowerCase();
+              if (seenSignatures.has(signature)) return false;
+              seenSignatures.add(signature);
+              return true;
+            })
+            .sort((a, b) => (b.score || 0) - (a.score || 0))
+            .slice(0, 15); // Top 15 highest quality trivia
 
           if (isMounted) {
             setTriviaData({ results: finalTrivia });
@@ -183,9 +190,7 @@ const TriviaSection = ({ movieDetails, mediaType }) => {
   return (
     <div className="triviaSection">
       <ContentWrapper>
-        <div className="sectionHeading">
-          🎬 {getMediaTypeText()} Behind the Scenes
-        </div>
+        <div className="sectionHeading">🎬 BTS Trivia & Behind the Scenes</div>
 
         <div className="watchedCheckboxContainer">
           <label className="watchedCheckbox">

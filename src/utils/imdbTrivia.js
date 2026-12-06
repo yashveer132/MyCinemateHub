@@ -66,6 +66,30 @@ const scoreTriviaItem = (text) => {
     "composed",
     "rehearsed",
     "built entirely",
+    "stunt",
+    "method acting",
+    "real location",
+    "on location",
+    "authentic",
+    "inspired by",
+    "based on true",
+    "real-life",
+    "research",
+    "preparation",
+    "months of training",
+    "learned to",
+    "accent coach",
+    "dialect",
+    "gained weight",
+    "lost weight",
+    "shaved head",
+    "broke",
+    "injured",
+    "accident",
+    "real tears",
+    "unscripted",
+    "ad-libbed",
+    "spontaneous",
   ];
 
   const lowValueKeywords = [
@@ -87,6 +111,13 @@ const scoreTriviaItem = (text) => {
     "commercial success",
     "syndication",
     "netflix",
+    "streaming",
+    "digital release",
+    "copyright",
+    "trademark",
+    "lawsuit",
+    "sequel announced",
+    "franchise",
   ];
 
   highValueKeywords.forEach((keyword) => {
@@ -174,20 +205,35 @@ export const fetchTriviaFromWikipedia = async (
 ) => {
   if (!title) return [];
 
-  const searchQuery =
-    mediaType === "tv"
-      ? `intitle:"${title}" television series`
-      : `intitle:"${title}" film`;
+  const searchQueries = [];
 
-
-  const headers = {
-    "User-Agent": "CinemateApp/1.0 (contact: support@cinemate.com) Mozilla/5.0",
-  };
+  if (mediaType === "tv") {
+    searchQueries.push(
+      `intitle:"${title}" television series`,
+      `intitle:"${title}" TV series`,
+      `intitle:"${title}" (TV series)`,
+      `"${title}" television production`,
+    );
+  } else {
+    searchQueries.push(
+      `intitle:"${title}" (${year} film)`,
+      `intitle:"${title}" film`,
+      `"${title}" ${year} movie`,
+      `"${title}" film production`,
+    );
+  }
 
   try {
-    const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchQuery)}&format=json&origin=*`;
-    const searchRes = await axios.get(searchUrl, { headers, timeout: 5000 });
-    const searchResults = searchRes.data?.query?.search || [];
+    let searchResults = [];
+    for (const searchQuery of searchQueries) {
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchQuery)}&format=json&origin=*`;
+      const searchRes = await axios.get(searchUrl, { timeout: 5000 });
+      searchResults = searchRes.data?.query?.search || [];
+
+      if (searchResults.length > 0) {
+        break;
+      }
+    }
 
     if (searchResults.length === 0) {
       return [];
@@ -204,7 +250,7 @@ export const fetchTriviaFromWikipedia = async (
     const pageTitle = bestResult.title;
 
     const parseUrl = `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(pageTitle)}&prop=text&format=json&origin=*`;
-    const parseRes = await axios.get(parseUrl, { headers, timeout: 5000 });
+    const parseRes = await axios.get(parseUrl, { timeout: 5000 });
     const htmlContent = parseRes.data?.parse?.text?.["*"] || "";
 
     if (!htmlContent) {

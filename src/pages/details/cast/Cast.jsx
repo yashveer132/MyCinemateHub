@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
@@ -11,31 +11,16 @@ import "./style.scss";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import Img from "../../../components/lazyLoadImage/Img";
 import avatar from "../../../assets/avatar.png";
+import useCarouselScroll from "../../../hooks/useCarouselScroll";
 
 const Cast = ({ data, loading }) => {
   const { url } = useSelector((state) => state.home);
   const navigate = useNavigate();
   const carouselContainer = useRef();
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const checkScrollButtons = () => {
-    const container = carouselContainer.current;
-    if (container) {
-      const { scrollLeft, scrollWidth, clientWidth } = container;
-      setCanScrollLeft(scrollLeft > 0);
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 1);
-    }
-  };
-
-  useEffect(() => {
-    const container = carouselContainer.current;
-    if (container && data?.length > 6) {
-      checkScrollButtons();
-      container.addEventListener("scroll", checkScrollButtons);
-      return () => container.removeEventListener("scroll", checkScrollButtons);
-    }
-  }, [data]);
+  const { showLeftArrow, showRightArrow } = useCarouselScroll(
+    carouselContainer,
+    [data, loading],
+  );
 
   const navigation = (dir) => {
     const container = carouselContainer.current;
@@ -72,21 +57,17 @@ const Cast = ({ data, loading }) => {
         {!loading ? (
           data?.length > 0 ? (
             <>
-              {data.length > 6 && (
-                <>
-                  <BsFillArrowLeftCircleFill
-                    className={`carouselLeftNav arrow ${
-                      !canScrollLeft ? "disabled" : ""
-                    }`}
-                    onClick={() => canScrollLeft && navigation("left")}
-                  />
-                  <BsFillArrowRightCircleFill
-                    className={`carouselRighttNav arrow ${
-                      !canScrollRight ? "disabled" : ""
-                    }`}
-                    onClick={() => canScrollRight && navigation("right")}
-                  />
-                </>
+              {showLeftArrow && (
+                <BsFillArrowLeftCircleFill
+                  className="carouselLeftNav arrow"
+                  onClick={() => navigation("left")}
+                />
+              )}
+              {showRightArrow && (
+                <BsFillArrowRightCircleFill
+                  className="carouselRighttNav arrow"
+                  onClick={() => navigation("right")}
+                />
               )}
               <div className="listItems" ref={carouselContainer}>
                 {data.map((item) => {

@@ -8,7 +8,6 @@ import "./style.scss";
 
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import { fetchQuotesFromWikiquote } from "../../../utils/wikiquote";
-import { generateMemorableQuotes } from "../../../utils/gemini";
 import {
   getQuotesFromCache,
   saveQuotesToCache,
@@ -38,7 +37,8 @@ const MemorableQuotesSection = ({ movieDetails, mediaType }) => {
       if (movieDetails && movieDetails.id) {
         setLoading(true);
         try {
-          const cachedQuotes = getQuotesFromCache(movieDetails.id);
+          const type = mediaType || "movie";
+          const cachedQuotes = getQuotesFromCache(movieDetails.id, type);
           if (cachedQuotes && isMounted) {
             setQuotes(cachedQuotes);
             setLoading(false);
@@ -50,30 +50,24 @@ const MemorableQuotesSection = ({ movieDetails, mediaType }) => {
             movieDetails.release_date || movieDetails.first_air_date;
           const releaseYear = releaseDate
             ? new Date(releaseDate).getFullYear()
-            : new Date().getFullYear();
+            : null;
+          const imdbId =
+            movieDetails.external_ids?.imdb_id || movieDetails.imdb_id || null;
 
-          let finalQuotes = [];
-          const aiRes = await generateMemorableQuotes(
+          const wikiquoteQuotes = await fetchQuotesFromWikiquote(
             title,
-            movieDetails.overview || "",
-            movieDetails.genres || [],
+            releaseYear,
+            type,
+            { tmdbId: movieDetails.id, imdbId },
           );
-          if (aiRes && aiRes.results && aiRes.results.length > 0) {
-            finalQuotes = aiRes.results.slice(0, 10);
-          } else {
-            const fetchedQuotes = await fetchQuotesFromWikiquote(
-              title,
-              releaseYear,
-              mediaType || "movie",
-            );
-            finalQuotes = fetchedQuotes.slice(0, 10);
-          }
+
+          const finalQuotes = wikiquoteQuotes.slice(0, 12);
 
           if (isMounted) {
             setQuotes(finalQuotes);
 
             if (finalQuotes.length > 0) {
-              saveQuotesToCache(movieDetails.id, finalQuotes);
+              saveQuotesToCache(movieDetails.id, finalQuotes, type);
             }
           }
         } catch (error) {

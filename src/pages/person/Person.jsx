@@ -15,7 +15,7 @@ const Person = () => {
   const navigate = useNavigate();
   const { data: person, loading } = useFetch(`/person/${id}`);
   const { data: credits, loading: creditsLoading } = useFetch(
-    `/person/${id}/combined_credits`
+    `/person/${id}/combined_credits`,
   );
   const { data: images } = useFetch(`/person/${id}/images`);
   const { data: externalIds } = useFetch(`/person/${id}/external_ids`);
@@ -63,18 +63,24 @@ const Person = () => {
     if (!credits || !credits.cast) return null;
 
     const movies = credits.cast.filter((item) => item.media_type === "movie");
-    const sortedMovies = movies.sort(
-      (a, b) => (b.popularity || 0) - (a.popularity || 0)
+    const uniqueMovies = Array.from(
+      new Map(movies.map((item) => [item.id, item])).values(),
+    );
+    const sortedMovies = uniqueMovies.sort(
+      (a, b) => (b.popularity || 0) - (a.popularity || 0),
     );
 
     const tvShows = credits.cast.filter((item) => item.media_type === "tv");
-    const sortedTVShows = tvShows.sort(
-      (a, b) => (b.popularity || 0) - (a.popularity || 0)
+    const uniqueTVShows = Array.from(
+      new Map(tvShows.map((item) => [item.id, item])).values(),
+    );
+    const sortedTVShows = uniqueTVShows.sort(
+      (a, b) => (b.popularity || 0) - (a.popularity || 0),
     );
 
     const years = movies
       .map((movie) =>
-        movie.release_date ? new Date(movie.release_date).getFullYear() : null
+        movie.release_date ? new Date(movie.release_date).getFullYear() : null,
       )
       .filter((year) => year)
       .sort((a, b) => a - b);
@@ -111,10 +117,10 @@ const Person = () => {
         avgRating:
           ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length,
         count: genreCount[genreId],
-      })
+      }),
     );
     const mostSuccessfulGenre = genreAvgRatings.sort(
-      (a, b) => b.avgRating - a.avgRating
+      (a, b) => b.avgRating - a.avgRating,
     )[0];
 
     const decadeCount = {};
@@ -123,21 +129,21 @@ const Person = () => {
       decadeCount[decade] = (decadeCount[decade] || 0) + 1;
     });
     const mostActiveDecade = Object.entries(decadeCount).sort(
-      ([, a], [, b]) => b - a
+      ([, a], [, b]) => b - a,
     )[0];
 
     const ratedMovies = movies.filter(
-      (movie) => movie.vote_average && movie.vote_average > 0
+      (movie) => movie.vote_average && movie.vote_average > 0,
     );
     const highestRated = ratedMovies.sort(
-      (a, b) => b.vote_average - a.vote_average
+      (a, b) => b.vote_average - a.vote_average,
     )[0];
     const lowestRated = ratedMovies.sort(
-      (a, b) => a.vote_average - b.vote_average
+      (a, b) => a.vote_average - b.vote_average,
     )[0];
 
     const successfulMovies = ratedMovies.filter(
-      (movie) => movie.vote_average >= 7.0
+      (movie) => movie.vote_average >= 7.0,
     );
     const successRate =
       ratedMovies.length > 0
@@ -167,7 +173,7 @@ const Person = () => {
       }
     });
     const mostCommonRole = Object.entries(characterTypes).sort(
-      ([, a], [, b]) => b - a
+      ([, a], [, b]) => b - a,
     )[0];
 
     const topGenres = Object.entries(genreCount)
@@ -212,10 +218,10 @@ const Person = () => {
     if (!credits) return [];
     return credits.sort((a, b) => {
       const dateA = new Date(
-        a.release_date || a.first_air_date || "1900-01-01"
+        a.release_date || a.first_air_date || "1900-01-01",
       );
       const dateB = new Date(
-        b.release_date || b.first_air_date || "1900-01-01"
+        b.release_date || b.first_air_date || "1900-01-01",
       );
       return dateB - dateA;
     });
@@ -267,7 +273,7 @@ const Person = () => {
                             {(() => {
                               const age = getAge(
                                 person.birthday,
-                                person.deathday
+                                person.deathday,
                               );
                               return age ? ` (Age ${age})` : "";
                             })()}
@@ -362,7 +368,7 @@ const Person = () => {
                     const ITEMS_PER_PAGE = 8;
                     const isMovies = activeTab === "Movies";
                     const filteredCredits = sortCredits(
-                      isMovies ? filterMovies(credits) : filterTVShows(credits)
+                      isMovies ? filterMovies(credits) : filterTVShows(credits),
                     );
 
                     if (!filteredCredits || filteredCredits.length === 0) {
@@ -383,18 +389,18 @@ const Person = () => {
 
                     const totalPages = Math.max(
                       1,
-                      Math.ceil(filteredCredits.length / ITEMS_PER_PAGE)
+                      Math.ceil(filteredCredits.length / ITEMS_PER_PAGE),
                     );
                     const currentPageRaw = isMovies ? moviePage : tvPage;
                     const currentPage = Math.min(
                       Math.max(1, currentPageRaw || 1),
-                      totalPages
+                      totalPages,
                     );
                     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
                     const endIndex = startIndex + ITEMS_PER_PAGE;
                     const pageItems = filteredCredits.slice(
                       startIndex,
-                      endIndex
+                      endIndex,
                     );
 
                     const goToPage = (p) => {
@@ -408,7 +414,7 @@ const Person = () => {
                       if (totalPages <= maxButtons) {
                         return Array.from(
                           { length: totalPages },
-                          (_, i) => i + 1
+                          (_, i) => i + 1,
                         );
                       }
                       const half = Math.floor(maxButtons / 2);
@@ -420,7 +426,7 @@ const Person = () => {
                       }
                       return Array.from(
                         { length: end - start + 1 },
-                        (_, i) => start + i
+                        (_, i) => start + i,
                       );
                     };
 
@@ -441,8 +447,8 @@ const Person = () => {
                                     item.poster_path
                                       ? url.poster + item.poster_path
                                       : item.backdrop_path
-                                      ? url.backdrop + item.backdrop_path
-                                      : avatar
+                                        ? url.backdrop + item.backdrop_path
+                                        : avatar
                                   }
                                 />
                               </div>
@@ -456,7 +462,8 @@ const Person = () => {
                                 <div className="year">
                                   {item.release_date || item.first_air_date
                                     ? new Date(
-                                        item.release_date || item.first_air_date
+                                        item.release_date ||
+                                          item.first_air_date,
                                       ).getFullYear()
                                     : "N/A"}
                                 </div>
@@ -585,7 +592,7 @@ const Person = () => {
                           <div className="statCard">
                             <div className="statValue">
                               {analytics.mostSuccessfulGenre.avgRating.toFixed(
-                                1
+                                1,
                               )}
                             </div>
                             <div className="statLabel">Best Genre Rating</div>
@@ -651,7 +658,7 @@ const Person = () => {
                                     <div className="movieYear">
                                       {movie.release_date
                                         ? new Date(
-                                            movie.release_date
+                                            movie.release_date,
                                           ).getFullYear()
                                         : "N/A"}
                                     </div>
@@ -701,7 +708,7 @@ const Person = () => {
                                     <div className="tvShowYear">
                                       {tvShow.first_air_date
                                         ? new Date(
-                                            tvShow.first_air_date
+                                            tvShow.first_air_date,
                                           ).getFullYear()
                                         : "N/A"}
                                     </div>

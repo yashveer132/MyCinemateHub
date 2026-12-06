@@ -77,7 +77,11 @@ const ComingSoon = () => {
           ];
         }
 
-        const filteredResults = allResults.filter((item) => {
+        const uniqueResults = Array.from(
+          new Map(allResults.map((item) => [item.id, item])).values(),
+        );
+
+        const filteredResults = uniqueResults.filter((item) => {
           const releaseDate =
             endpoint === "movie"
               ? item.release_date || item.primary_release_date

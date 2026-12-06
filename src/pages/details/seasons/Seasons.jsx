@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigationType } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 import useFetch from "../../../hooks/useFetch";
@@ -11,8 +11,10 @@ import "./style.scss";
 
 const Seasons = ({ data, loading }) => {
   const { id } = useParams();
+  const navigationType = useNavigationType();
   const [selectedSeason, setSelectedSeason] = useState(null);
   const episodesRef = useRef(null);
+  const restoringBackRef = useRef(false);
   const { url } = useSelector((state) => state.home);
 
   const skeleton = () => {
@@ -28,12 +30,44 @@ const Seasons = ({ data, loading }) => {
   };
 
   const handleSeasonClick = (season) => {
+    restoringBackRef.current = false;
     const newSelectedSeason = selectedSeason?.id === season.id ? null : season;
     setSelectedSeason(newSelectedSeason);
   };
 
   useEffect(() => {
-    if (selectedSeason && episodesRef.current) {
+    if (!id || !data?.seasons || navigationType !== "POP") return;
+    try {
+      const savedRaw = sessionStorage.getItem(`cinemate_return_season_${id}`);
+      if (!savedRaw) return;
+      const saved = JSON.parse(savedRaw);
+      sessionStorage.removeItem(`cinemate_return_season_${id}`);
+
+      const matchedSeason = data.seasons.find(
+        (s) => s.season_number === Number(saved.seasonNumber),
+      );
+      if (matchedSeason) {
+        restoringBackRef.current = true;
+        setSelectedSeason(matchedSeason);
+        const targetY = Number(saved.scrollY);
+        setTimeout(() => {
+          if (!Number.isNaN(targetY) && targetY > 0) {
+            window.scrollTo({ top: targetY, behavior: "auto" });
+          } else if (episodesRef.current) {
+            episodesRef.current.scrollIntoView({
+              behavior: "auto",
+              block: "start",
+            });
+          }
+          restoringBackRef.current = false;
+        }, 250);
+      }
+    } catch (e) {
+    }
+  }, [id, data?.seasons, navigationType]);
+
+  useEffect(() => {
+    if (selectedSeason && episodesRef.current && !restoringBackRef.current) {
       const scrollToEpisodes = () => {
         if (episodesRef.current) {
           episodesRef.current.scrollIntoView({

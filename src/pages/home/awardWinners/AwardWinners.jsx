@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import SwitchTabs from "../../../components/switchTabs/SwitchTabs";
 import useFetch from "../../../hooks/useFetch";
+import useCarouselScroll from "../../../hooks/useCarouselScroll";
 import AwardCard from "../../../components/awardCard/AwardCard";
 import {
   BsFillArrowLeftCircleFill,
@@ -15,6 +16,10 @@ const AwardWinners = () => {
 
   const { data, loading } = useFetch(
     `/${endpoint}/top_rated?vote_average.gte=8&vote_count.gte=1000`
+  );
+  const { showLeftArrow, showRightArrow } = useCarouselScroll(
+    carouselContainer,
+    [data, loading],
   );
 
   const onTabChange = (tab) => {
@@ -55,16 +60,20 @@ const AwardWinners = () => {
       </ContentWrapper>
       <div className="carousel">
         <ContentWrapper>
-          {data?.results?.length > 0 && (
+          {!loading && data?.results?.length > 0 && (
             <>
-              <BsFillArrowLeftCircleFill
-                className="carouselLeftNav arrow"
-                onClick={() => navigation("left")}
-              />
-              <BsFillArrowRightCircleFill
-                className="carouselRighttNav arrow"
-                onClick={() => navigation("right")}
-              />
+              {showLeftArrow && (
+                <BsFillArrowLeftCircleFill
+                  className="carouselLeftNav arrow"
+                  onClick={() => navigation("left")}
+                />
+              )}
+              {showRightArrow && (
+                <BsFillArrowRightCircleFill
+                  className="carouselRighttNav arrow"
+                  onClick={() => navigation("right")}
+                />
+              )}
             </>
           )}
           {!loading ? (

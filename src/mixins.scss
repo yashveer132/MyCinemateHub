@@ -1,3 +1,9 @@
+@mixin xs {
+  @media only screen and (min-width: 480px) {
+    @content;
+  }
+}
+
 @mixin sm {
   @media only screen and (min-width: 640px) {
     @content;
@@ -10,8 +16,20 @@
   }
 }
 
+@mixin tablet {
+  @media only screen and (min-width: 820px) {
+    @content;
+  }
+}
+
 @mixin lg {
   @media only screen and (min-width: 1024px) {
+    @content;
+  }
+}
+
+@mixin laptop {
+  @media only screen and (min-width: 1366px) {
     @content;
   }
 }
@@ -34,4 +52,23 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@function strip-unit($value) {
+  @return $value / ($value * 0 + 1);
+}
+
+@mixin fluid-type($min-vw, $max-vw, $min-font-size, $max-font-size) {
+  font-size: $min-font-size;
+
+  @media screen and (min-width: $min-vw) {
+    font-size: calc(
+      #{$min-font-size} + #{strip-unit($max-font-size - $min-font-size)} *
+        ((100vw - #{$min-vw}) / #{strip-unit($max-vw - $min-vw)})
+    );
+  }
+
+  @media screen and (min-width: $max-vw) {
+    font-size: $max-font-size;
+  }
 }

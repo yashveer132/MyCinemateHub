@@ -5,6 +5,7 @@ import {
 } from "react-icons/bs";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import SwitchTabs from "../../../components/switchTabs/SwitchTabs";
+import useCarouselScroll from "../../../hooks/useCarouselScroll";
 import { fetchDataFromApi } from "../../../utils/api";
 import VideoPopup from "../../../components/videoPopup/VideoPopup";
 import Img from "../../../components/lazyLoadImage/Img";
@@ -18,6 +19,10 @@ const LatestVideos = () => {
   const [show, setShow] = useState(false);
   const [videoId, setVideoId] = useState(null);
   const carouselContainer = useRef();
+  const { showLeftArrow, showRightArrow } = useCarouselScroll(
+    carouselContainer,
+    [videos, loading],
+  );
 
   const navigation = (dir) => {
     const container = carouselContainer.current;
@@ -121,14 +126,18 @@ const LatestVideos = () => {
         videos?.length > 0 ? (
           <div className="carousel">
             <ContentWrapper>
-              <BsFillArrowLeftCircleFill
-                className="carouselLeftNav arrow"
-                onClick={() => navigation("left")}
-              />
-              <BsFillArrowRightCircleFill
-                className="carouselRighttNav arrow"
-                onClick={() => navigation("right")}
-              />
+              {showLeftArrow && (
+                <BsFillArrowLeftCircleFill
+                  className="carouselLeftNav arrow"
+                  onClick={() => navigation("left")}
+                />
+              )}
+              {showRightArrow && (
+                <BsFillArrowRightCircleFill
+                  className="carouselRighttNav arrow"
+                  onClick={() => navigation("right")}
+                />
+              )}
               <div className="carouselItems" ref={carouselContainer}>
                 {videos.map((video, index) => (
                   <div

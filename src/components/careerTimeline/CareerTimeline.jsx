@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import ContentWrapper from "../contentWrapper/ContentWrapper";
+import useCarouselScroll from "../../hooks/useCarouselScroll";
 import "./style.scss";
 
 const generateDeterministicTimeline = (actorName, credits) => {
@@ -172,55 +173,17 @@ const CareerTimeline = ({ actorName, biography, credits }) => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const scrollRef = useRef(null);
+  const { showLeftArrow, showRightArrow } = useCarouselScroll(scrollRef, [
+    timeline,
+    loading,
+  ]);
 
   useEffect(() => {
     if (!actorName || !credits) return;
 
-    let isMounted = true;
-    const loadTimeline = async () => {
-      const cacheKey = `timeline_${actorName}_${credits.cast?.length || 0}`;
-      const cached = localStorage.getItem(cacheKey);
-
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (isMounted) {
-          setTimeline(parsed);
-          return;
-        }
-      }
-
-      const fallbackResult = generateDeterministicTimeline(actorName, credits);
-      if (isMounted) {
-        setTimeline(fallbackResult);
-      }
-
-      try {
-        const { generateActorTimeline } = await import("../../utils/gemini");
-        const aiTimeline = await generateActorTimeline(
-          actorName,
-          biography,
-          credits,
-        );
-        if (
-          aiTimeline &&
-          aiTimeline.milestones &&
-          aiTimeline.milestones.length > 0
-        ) {
-          if (isMounted) {
-            setTimeline(aiTimeline);
-            localStorage.setItem(cacheKey, JSON.stringify(aiTimeline));
-          }
-        }
-      } catch (error) {
-        console.error("AI timeline background fetch failed:", error);
-      }
-    };
-
-    loadTimeline();
-    return () => {
-      isMounted = false;
-    };
-  }, [actorName, credits, biography]);
+    const fallbackResult = generateDeterministicTimeline(actorName, credits);
+    setTimeline(fallbackResult);
+  }, [actorName, credits]);
 
   const handleItemClick = (item) => {
     if (item.link) {
@@ -296,9 +259,11 @@ const CareerTimeline = ({ actorName, biography, credits }) => {
       <ContentWrapper>
         <div className="sectionHeading">Career Timeline</div>
         <div className="timelineWrapper">
-          <button className="scrollBtn left" onClick={scrollLeft}>
-            ‹
-          </button>
+          {showLeftArrow && (
+            <button className="scrollBtn left" onClick={scrollLeft}>
+              ‹
+            </button>
+          )}
           <div className="timelineContainer" ref={scrollRef}>
             {timeline.milestones.map((milestone, index) => (
               <div
@@ -316,9 +281,11 @@ const CareerTimeline = ({ actorName, biography, credits }) => {
               </div>
             ))}
           </div>
-          <button className="scrollBtn right" onClick={scrollRight}>
-            ›
-          </button>
+          {showRightArrow && (
+            <button className="scrollBtn right" onClick={scrollRight}>
+              ›
+            </button>
+          )}
         </div>
       </ContentWrapper>
     </div>

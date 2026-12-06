@@ -1,7 +1,16 @@
 import { generateUserInsights, GENRE_MAP } from "./gemini";
 import { fetchDataFromApi } from "./api";
 
-const CACHE_KEY = "cinemate_ai_insights_cache_v1";
+const CACHE_KEY = "cinemate_ai_insights_cache_v2";
+const inFlightInsights = new Map();
+
+const GENRE_ID_TO_NAME = Object.entries(GENRE_MAP).reduce(
+  (acc, [name, id]) => {
+    if (!acc[id]) acc[id] = name;
+    return acc;
+  },
+  {},
+);
 
 const hashInput = (obj) => {
   try {
@@ -17,18 +26,28 @@ const hashInput = (obj) => {
   }
 };
 
-const genreIdToNameMap = () => {
-  const reverse = {};
-  Object.entries(GENRE_MAP).forEach(([name, id]) => {
-    reverse[id] = name;
-  });
-  return reverse;
+const extractItemGenreIds = (item) => {
+  if (Array.isArray(item?.genre_ids) && item.genre_ids.length > 0) {
+    return item.genre_ids;
+  }
+  if (Array.isArray(item?.genres) && item.genres.length > 0) {
+    return item.genres.map((g) => g.id).filter(Boolean);
+  }
+  return [];
+};
+
+const inferMediaType = (item) => {
+  if (item?.media_type === "tv" || item?.media_type === "movie") {
+    return item.media_type;
+  }
+  if (item?.first_air_date || (item?.name && !item?.title)) return "tv";
+  return "movie";
 };
 
 const topGenreIds = (allItems, max = 5) => {
   const counts = {};
-  (allItems || []).forEach((m) => {
-    (m.genre_ids || []).forEach((gid) => {
+  (allItems || []).forEach((item) => {
+    extractItemGenreIds(item).forEach((gid) => {
       counts[gid] = (counts[gid] || 0) + 1;
     });
   });
@@ -38,11 +57,20 @@ const topGenreIds = (allItems, max = 5) => {
     .map(([gid]) => Number(gid));
 };
 
-const sampleTitles = (allItems, max = 20) => {
-  return (allItems || [])
+const summarizeItems = (items = [], max = 8) => {
+  return items
     .slice(-max)
-    .map((m) => m.title || m.name)
-    .filter(Boolean);
+    .map((m) => {
+      const dateStr = m.release_date || m.first_air_date || "";
+      const year = dateStr ? dateStr.slice(0, 4) : undefined;
+      return {
+        title: m.title || m.name,
+        type: inferMediaType(m),
+        ...(year ? { year } : {}),
+        ...(m.vote_average ? { rating: Number(m.vote_average.toFixed(1)) } : {}),
+      };
+    })
+    .filter((m) => m.title);
 };
 
 const readCache = () => {
@@ -66,24 +94,25 @@ export const clearAIInsightsCache = () => {
   } catch {}
 };
 
-const buildDiscoverParams = (keywords = [], genreNames = [], mediaType) => {
-  const genreIds = (genreNames || [])
-    .map((name) => GENRE_MAP[(name || "").toLowerCase()])
-    .filter(Boolean);
-  const params = {
+const buildDiscoverParams = (genreIds = []) => {
+  return {
     sort_by: "popularity.desc",
-    with_genres: genreIds.slice(0, 3).join(","),
+    "vote_count.gte": 100,
+    "vote_average.gte": 6.5,
+    ...(genreIds.length > 0
+      ? { with_genres: genreIds.slice(0, 3).join("|") }
+      : {}),
     page: 1,
   };
-  return params;
 };
 
 const uniqueById = (arr) => {
   const seen = new Set();
   const out = [];
   (arr || []).forEach((it) => {
-    if (!seen.has(it.id)) {
-      seen.add(it.id);
+    const key = `${inferMediaType(it)}_${it.id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
       out.push(it);
     }
   });
@@ -96,15 +125,38 @@ export const computeInsightsInput = (
   watched = [],
 ) => {
   const all = [...favorites, ...watchLater, ...watched];
+  const uniqueAll = uniqueById(all);
+
+  let movieCount = 0;
+  let tvCount = 0;
+  let ratingSum = 0;
+  let ratingCount = 0;
+
+  uniqueAll.forEach((item) => {
+    if (inferMediaType(item) === "tv") tvCount += 1;
+    else movieCount += 1;
+    if (item.vote_average > 0) {
+      ratingSum += item.vote_average;
+      ratingCount += 1;
+    }
+  });
+
+  const topGenres = topGenreIds(uniqueAll, 5);
+
   return {
     counts: {
       favorites: favorites.length,
       watchLater: watchLater.length,
       watched: watched.length,
     },
-    topGenresById: topGenreIds(all, 5),
-    titlesSample: sampleTitles(all, 20),
-    genreIdToName: genreIdToNameMap(),
+    mediaSplit: { movie: movieCount, tv: tvCount },
+    averageRating:
+      ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : null,
+    topGenresById: topGenres,
+    topGenresByName: topGenres.map((id) => GENRE_ID_TO_NAME[id] || String(id)),
+    favoritesSample: summarizeItems(favorites, 8),
+    watchedSample: summarizeItems(watched, 8),
+    watchLaterSample: summarizeItems(watchLater, 6),
   };
 };
 
@@ -112,7 +164,7 @@ export const getCachedInsights = (
   favorites = [],
   watchLater = [],
   watched = [],
-  mediaType = "movie",
+  mediaType = "auto",
 ) => {
   const input = computeInsightsInput(favorites, watchLater, watched);
   const stableKey = hashInput({ ...input, mediaType });
@@ -124,7 +176,7 @@ export const getAIInsightsWithRecommendations = async (
   favorites,
   watchLater,
   watched,
-  { mediaType = "movie" } = {},
+  { mediaType = "auto" } = {},
 ) => {
   const input = computeInsightsInput(favorites, watchLater, watched);
   const stableKey = hashInput({ ...input, mediaType });
@@ -133,39 +185,90 @@ export const getAIInsightsWithRecommendations = async (
     return cache[stableKey];
   }
 
-  const insights = await generateUserInsights(input);
-  if (!insights) return null;
-
-  let results = [];
-  try {
-    const params = buildDiscoverParams(
-      insights.suggestedKeywords,
-      insights.topGenres,
-      mediaType,
-    );
-    const endpoint = mediaType === "tv" ? "/discover/tv" : "/discover/movie";
-    const data = await fetchDataFromApi(endpoint, params);
-    if (data?.results?.length) results = data.results;
-  } catch {}
-
-  if (!results.length) {
-    try {
-      const endpoint =
-        mediaType === "tv" ? "/tv/top_rated" : "/movie/top_rated";
-      const data = await fetchDataFromApi(endpoint, { page: 1 });
-      results = data?.results || [];
-    } catch {}
+  if (inFlightInsights.has(stableKey)) {
+    return inFlightInsights.get(stableKey);
   }
 
-  const ownedIds = new Set(
-    [...favorites, ...watchLater, ...watched].map((m) => m.id),
-  );
-  const recommended = uniqueById(results)
-    .filter((r) => !ownedIds.has(r.id))
-    .slice(0, 20);
+  const promise = (async () => {
+    try {
+      const insights = await generateUserInsights(input);
+      if (!insights) return null;
 
-  const payload = { insights, recommended };
-  cache[stableKey] = payload;
-  writeCache(cache);
-  return payload;
+      const aiGenreIds = (insights.topGenres || [])
+        .map((name) => GENRE_MAP[(name || "").toLowerCase()])
+        .filter(Boolean);
+      const effectiveGenreIds =
+        aiGenreIds.length > 0 ? aiGenreIds : input.topGenresById;
+
+      const params = buildDiscoverParams(effectiveGenreIds);
+
+      const wantMovies =
+        mediaType === "movie" ||
+        (mediaType === "auto" &&
+          (input.mediaSplit.movie > 0 || input.mediaSplit.tv === 0));
+      const wantTv =
+        mediaType === "tv" ||
+        (mediaType === "auto" && input.mediaSplit.tv > 0);
+
+      const requests = [];
+      if (wantMovies) {
+        requests.push(
+          fetchDataFromApi("/discover/movie", params)
+            .then((d) =>
+              (d?.results || []).map((r) => ({ ...r, media_type: "movie" })),
+            )
+            .catch(() => []),
+        );
+      }
+      if (wantTv) {
+        requests.push(
+          fetchDataFromApi("/discover/tv", params)
+            .then((d) =>
+              (d?.results || []).map((r) => ({ ...r, media_type: "tv" })),
+            )
+            .catch(() => []),
+        );
+      }
+
+      const batches = await Promise.all(requests);
+      let results = [];
+      const maxLen = Math.max(0, ...batches.map((b) => b.length));
+      for (let i = 0; i < maxLen; i++) {
+        for (const batch of batches) {
+          if (batch[i]) results.push(batch[i]);
+        }
+      }
+
+      if (!results.length) {
+        const fallbackEndpoint =
+          wantTv && !wantMovies ? "/tv/top_rated" : "/movie/top_rated";
+        const data = await fetchDataFromApi(fallbackEndpoint, { page: 1 }).catch(
+          () => null,
+        );
+        results = (data?.results || []).map((r) => ({
+          ...r,
+          media_type: wantTv && !wantMovies ? "tv" : "movie",
+        }));
+      }
+
+      const ownedKeys = new Set(
+        [...favorites, ...watchLater, ...watched].map(
+          (m) => `${inferMediaType(m)}_${m.id}`,
+        ),
+      );
+      const recommended = uniqueById(results)
+        .filter((r) => !ownedKeys.has(`${inferMediaType(r)}_${r.id}`))
+        .slice(0, 20);
+
+      const payload = { insights, recommended };
+      cache[stableKey] = payload;
+      writeCache(cache);
+      return payload;
+    } finally {
+      inFlightInsights.delete(stableKey);
+    }
+  })();
+
+  inFlightInsights.set(stableKey, promise);
+  return promise;
 };

@@ -21,6 +21,7 @@ import MovieComparison from "./pages/movieComparison/MovieComparison";
 import SeriesComparison from "./pages/seriesComparison/SeriesComparison";
 import Collection from "./pages/collection/Collection";
 import WatchProvidersPage from "./pages/watchProviders/WatchProvidersPage";
+import Interviews from "./pages/interviews/Interviews";
 function App() {
   const dispatch = useDispatch();
   const { url } = useSelector((state) => state.home);
@@ -82,6 +83,7 @@ function App() {
         <Route path="/compare" element={<MovieComparison />} />
         <Route path="/series-comparison" element={<SeriesComparison />} />
         <Route path="/watch-providers" element={<WatchProvidersPage />} />
+        <Route path="/interviews/:mediaType/:id" element={<Interviews />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
       <Footer />

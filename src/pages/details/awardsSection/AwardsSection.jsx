@@ -7,10 +7,7 @@ import {
 import "./style.scss";
 
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
-import {
-  fetchAwardsData,
-  fetchWikidataBackground,
-} from "../../../utils/awardsCache";
+import { fetchAllAwards, groupAwardsByType } from "../../../utils/awardsApi";
 
 const AwardsSection = ({ movieDetails, mediaType }) => {
   const [awardsData, setAwardsData] = useState(null);
@@ -36,32 +33,37 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
       if (movieDetails && movieDetails.id) {
         setLoading(true);
         try {
+          const title = movieDetails.title || movieDetails.name;
           const releaseDate =
             movieDetails.release_date || movieDetails.first_air_date;
-          const initialData = await fetchAwardsData({
-            id: movieDetails.id,
-            media_type: mediaType,
-            title: movieDetails.title || movieDetails.name,
-            year: releaseDate ? new Date(releaseDate).getFullYear() : null,
+          const releaseYear = releaseDate
+            ? new Date(releaseDate).getFullYear()
+            : null;
+          const imdbId =
+            movieDetails.external_ids?.imdb_id || movieDetails.imdb_id || null;
+
+          const { awards: fetchedAwards, summary } = await fetchAllAwards({
+            title,
+            year: releaseYear,
+            mediaType: mediaType || "movie",
+            tmdbId: movieDetails.id,
+            imdbId,
           });
+
+          const awardsWithIds = fetchedAwards.map((award, index) => ({
+            ...award,
+            id: `award_${index}`,
+          }));
 
           if (!isMounted) return;
 
-          setAwardsData(initialData);
+          setAwardsData({
+            awards: awardsWithIds,
+            summary,
+            grouped: groupAwardsByType(awardsWithIds),
+            source: "Wikidata & OMDb",
+          });
           setLoading(false);
-
-          if (!initialData.isComplete && initialData.imdbId) {
-            const enrichedData = await fetchWikidataBackground(
-              movieDetails.id,
-              mediaType,
-              initialData.imdbId,
-              initialData,
-            );
-
-            if (isMounted && enrichedData) {
-              setAwardsData(enrichedData);
-            }
-          }
         } catch (error) {
           console.error("Failed to load awards:", error);
           if (isMounted) {
@@ -134,18 +136,9 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
               {awardsData.summary && (
                 <div className="awardsSummary">
                   <div className="summaryText">
-                    {awardsData.source === "omdb" ? (
-                      <div className="omdbAwardsSummary">
-                        {awardsData.summary}
-                      </div>
-                    ) : awardsData.source === "omdb_ai" ? (
-                      <div className="combinedAwardsSummary">
-                        <div className="omdbBase">{awardsData.omdbSummary}</div>
-                        <div className="aiEnhanced">{awardsData.summary}</div>
-                      </div>
-                    ) : (
-                      awardsData.summary
-                    )}
+                    <div className="omdbAwardsSummary">
+                      {awardsData.summary}
+                    </div>
                   </div>
                 </div>
               )}
@@ -194,10 +187,10 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
             <div className="awardsEmpty">
               <div className="noAwards">
                 <div className="noAwardsIcon">🏆</div>
-                <div className="noAwardsText">No awards won</div>
+                <div className="noAwardsText">No awards data available</div>
                 <div className="noAwardsSubtext">
-                  This {mediaType === "tv" ? "TV show" : "movie"} hasn't won any
-                  major awards yet
+                  No verified award records found for this{" "}
+                  {mediaType === "tv" ? "TV show" : "movie"}
                 </div>
               </div>
             </div>

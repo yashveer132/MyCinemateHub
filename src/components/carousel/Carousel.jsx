@@ -6,6 +6,7 @@ import {
 
 import ContentWrapper from "../contentWrapper/ContentWrapper";
 import MovieCard from "../movieCard/MovieCard";
+import useCarouselScroll from "../../hooks/useCarouselScroll";
 
 import "./style.scss";
 
@@ -18,6 +19,10 @@ const Carousel = ({
   onCardClick,
 }) => {
   const carouselContainer = useRef();
+  const { showLeftArrow, showRightArrow } = useCarouselScroll(
+    carouselContainer,
+    [data, loading],
+  );
 
   const navigation = (dir) => {
     const container = carouselContainer.current;
@@ -49,16 +54,20 @@ const Carousel = ({
     <div className="carousel">
       <ContentWrapper>
         {title && <div className="carouselTitle">{title}</div>}
-        {data?.length > 0 && (
+        {!loading && data?.length > 0 && (
           <>
-            <BsFillArrowLeftCircleFill
-              className="carouselLeftNav arrow"
-              onClick={() => navigation("left")}
-            />
-            <BsFillArrowRightCircleFill
-              className="carouselRighttNav arrow"
-              onClick={() => navigation("right")}
-            />
+            {showLeftArrow && (
+              <BsFillArrowLeftCircleFill
+                className="carouselLeftNav arrow"
+                onClick={() => navigation("left")}
+              />
+            )}
+            {showRightArrow && (
+              <BsFillArrowRightCircleFill
+                className="carouselRighttNav arrow"
+                onClick={() => navigation("right")}
+              />
+            )}
           </>
         )}
         {!loading ? (

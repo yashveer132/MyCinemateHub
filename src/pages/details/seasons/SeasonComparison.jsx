@@ -17,8 +17,6 @@ const SeasonComparison = ({ seasons }) => {
 
   if (!seasonsData || seasonsData.length === 0) return null;
 
-  const maxEpisodes = Math.max(...seasonsData.map((s) => s.episodeCount));
-
   const bestSeason = seasonsData.reduce((prev, current) =>
     prev.rating > current.rating ? prev : current
   );
@@ -69,32 +67,6 @@ const SeasonComparison = ({ seasons }) => {
             {seasonsData.reduce((sum, s) => sum + s.episodeCount, 0)}
           </div>
           <div className="statSubtext">Across all seasons</div>
-        </div>
-      </div>
-
-      <div className="chartSection">
-        <h4>📊 Episode Count by Season</h4>
-        <div className="episodeChart">
-          {seasonsData.map((season) => {
-            const width = (season.episodeCount / maxEpisodes) * 100;
-
-            return (
-              <div key={season.number} className="episodeBar">
-                <div className="episodeLabel">
-                  <span className="seasonNum">Season {season.number}</span>
-                  <span className="episodeCount">
-                    {season.episodeCount} eps
-                  </span>
-                </div>
-                <div className="progressBar">
-                  <div
-                    className="progress"
-                    style={{ width: `${width}%` }}
-                  ></div>
-                </div>
-              </div>
-            );
-          })}
         </div>
       </div>
     </div>

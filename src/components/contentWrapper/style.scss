@@ -1,6 +1,24 @@
+@import "../../mixins.scss";
+
 .contentWrapper {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 15px;
+
+  @include xs {
+    padding: 0 20px;
+  }
+
+  @include md {
+    padding: 0 30px;
+  }
+
+  @include lg {
+    padding: 0 40px;
+  }
+
+  @include xl {
+    padding: 0 50px;
+  }
 }

@@ -82,7 +82,9 @@ const HeroBanner = () => {
   }, [combinedData, url.backdrop]);
 
   const clickMeHandle = (e) => {
-    navigate(`/search/${query}`);
+    if (query.length > 0) {
+      navigate(`/search/${query}`);
+    }
   };
 
   const searchQueryHandle = (event) => {

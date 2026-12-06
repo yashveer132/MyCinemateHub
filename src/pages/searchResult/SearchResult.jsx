@@ -21,23 +21,43 @@ const SearchResult = () => {
 
   const fetchInitialData = async () => {
     setLoading(true);
-    setLoadingStep("spelling");
-
-    let corrected = query;
-    try {
-      corrected = await correctSpelling(query);
-    } catch (e) {
-      console.error("AI spelling correction failed:", e);
-    }
-    setCorrectedQuery(corrected);
-
     setLoadingStep("searching");
-    fetchDataFromApi(`/search/multi?query=${corrected}&page=1`).then((res) => {
-      setData(res);
+
+    try {
+      const initialRes = await fetchDataFromApi(
+        `/search/multi?query=${encodeURIComponent(query)}&page=1`,
+      );
+
+      if (initialRes?.results?.length > 0) {
+        setCorrectedQuery(query);
+        setData(initialRes);
+        setPageNum(2);
+        return;
+      }
+
+      setLoadingStep("spelling");
+      let corrected = query;
+      try {
+        corrected = await correctSpelling(query);
+      } catch (e) {
+        console.error("AI spelling correction failed:", e);
+      }
+      setCorrectedQuery(corrected);
+
+      if (corrected && corrected.toLowerCase() !== query.trim().toLowerCase()) {
+        setLoadingStep("searching");
+        const correctedRes = await fetchDataFromApi(
+          `/search/multi?query=${encodeURIComponent(corrected)}&page=1`,
+        );
+        setData(correctedRes);
+      } else {
+        setData(initialRes);
+      }
       setPageNum(2);
+    } finally {
       setLoading(false);
       setLoadingStep("");
-    });
+    }
   };
 
   const fetchNextPageData = () => {

@@ -1,9 +1,6 @@
 import axios from "axios";
 
 const MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2";
-const HEADERS = {
-  "User-Agent": "CinemateApp/1.0 (contact: support@cinemate.com) Mozilla/5.0",
-};
 
 const calculateTitleOverlapScore = (releaseTitle, targetTitle) => {
   const cleanAndTokenize = (str) => {
@@ -38,7 +35,7 @@ export const searchSoundtrackAlbums = async (
   const url = `${MUSICBRAINZ_BASE_URL}/release/?query=${encodeURIComponent(query)}&fmt=json&limit=25`;
 
   try {
-    const response = await axios.get(url, { headers: HEADERS, timeout: 6000 });
+    const response = await axios.get(url, { timeout: 6000 });
     const releases = response.data?.releases || [];
     const targetYear = releaseYear ? parseInt(releaseYear, 10) : null;
 
@@ -157,7 +154,7 @@ export const fetchAlbumTracks = async (releaseId) => {
   const url = `${MUSICBRAINZ_BASE_URL}/release/${releaseId}?inc=recordings&fmt=json`;
 
   try {
-    const response = await axios.get(url, { headers: HEADERS, timeout: 6000 });
+    const response = await axios.get(url, { timeout: 6000 });
     const media = response.data?.media?.[0];
     const tracks = media?.tracks || [];
 

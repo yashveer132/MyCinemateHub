@@ -13,12 +13,8 @@ import Reviews from "../../components/reviews/EnhancedReviews";
 import Seasons from "./seasons/Seasons";
 import TranslationsSection from "./translationsSection/TranslationsSection";
 import ReleaseDatesSection from "./releaseDatesSection/ReleaseDatesSection";
-import ScreenedTheatricallySection from "./screenedTheatricallySection/ScreenedTheatricallySection";
 import SongsSection from "./songsSection/SongsSection";
 import ProductionInsights from "./productionInsights/ProductionInsights";
-import ChartsSection from "./chartsSection/ChartsSection";
-import TriviaSection from "./triviaSection/TriviaSection";
-import MemorableQuotesSection from "./memorableQuotesSection/MemorableQuotesSection";
 import AwardsSection from "./awardsSection/AwardsSection";
 import BingeCalculator from "./bingeCalculator/BingeCalculator";
 
@@ -34,13 +30,13 @@ const Details = () => {
   );
   const { data: reviews } = useFetch(`/${mediaType}/${id}/reviews`);
   const { data: details, loading: detailsLoading } = useFetch(
-    `/${mediaType}/${id}`,
+    `/${mediaType}/${id}?append_to_response=external_ids`,
   );
 
   const getOfficialTrailer = (results) => {
     if (!results || !results.length) return null;
     const official = results.find(
-      (v) => v.type === "Trailer" && v.name?.toLowerCase().includes("official")
+      (v) => v.type === "Trailer" && v.name?.toLowerCase().includes("official"),
     );
     if (official) return official;
     const trailer = results.find((v) => v.type === "Trailer");
@@ -52,7 +48,10 @@ const Details = () => {
 
   return (
     <div>
-      <DetailsBanner video={getOfficialTrailer(data?.results)} crew={credits?.crew} />
+      <DetailsBanner
+        video={getOfficialTrailer(data?.results)}
+        crew={credits?.crew}
+      />
       {mediaType === "tv" && <BingeCalculator showId={id} showData={details} />}
       {mediaType === "movie" && (
         <div
@@ -114,10 +113,12 @@ const Details = () => {
           </button>
         </div>
       )}
-      <WatchProviders data={watchProviders?.results?.IN} />
+      <WatchProviders
+        data={watchProviders?.results?.IN}
+        genres={details?.genres}
+      />
       <Cast data={credits?.cast} loading={creditsLoading} />
-      <ChartsSection data={details} mediaType={mediaType} />
-      <VideosSection data={data} loading={loading} />
+      <VideosSection data={data} loading={loading} movieDetails={details} />
       <Reviews
         data={reviews}
         mediaType={mediaType}
@@ -133,11 +134,8 @@ const Details = () => {
         <Seasons data={details} loading={detailsLoading} />
       )}
       <AwardsSection movieDetails={details} mediaType={mediaType} />
-      <TriviaSection movieDetails={details} mediaType={mediaType} />
-      <MemorableQuotesSection movieDetails={details} mediaType={mediaType} />
       <ProductionInsights data={details} loading={detailsLoading} />
       {mediaType === "movie" && <ReleaseDatesSection id={id} />}
-      {mediaType === "tv" && <ScreenedTheatricallySection id={id} />}
       <TranslationsSection mediaType={mediaType} id={id} />
       <Similar mediaType={mediaType} id={id} />
       <div>

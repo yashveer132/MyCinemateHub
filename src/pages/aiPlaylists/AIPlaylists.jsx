@@ -8,6 +8,10 @@ import {
   getMoviesByPerson,
 } from "../../utils/api";
 import { playlistStorage } from "../../utils/playlistStorage";
+import {
+  parseSmartQuery,
+  applyNegativeFilters,
+} from "../../utils/smartPlaylistParser";
 import "./style.scss";
 
 const SUGGESTIONS = [
@@ -17,207 +21,13 @@ const SUGGESTIONS = [
   "mind-bending sci-fi",
   "korean thrillers",
   "Christopher Nolan movies",
+  "hidden gems from 2020s",
+  "feel-good movies",
+  "dark psychological thrillers",
+  "visually stunning films",
+  "underrated sci-fi",
+  "family-friendly adventures",
 ];
-
-const LANGUAGE_MAP = {
-  korean: "ko",
-  japanese: "ja",
-  french: "fr",
-  spanish: "es",
-  hindi: "hi",
-  tamil: "ta",
-  telugu: "te",
-  german: "de",
-  italian: "it",
-  chinese: "zh",
-};
-
-const parseQueryLocal = async (q) => {
-  const lowerQ = q.toLowerCase().trim();
-  const result = {
-    mediaType: "movie",
-    isSimilarity: false,
-    similarTitles: [],
-    person: null,
-    tmdbParams: {},
-  };
-
-  if (
-    lowerQ.includes("tv show") ||
-    lowerQ.includes("tv series") ||
-    lowerQ.includes("show") ||
-    lowerQ.includes("series") ||
-    lowerQ.includes("episode")
-  ) {
-    result.mediaType = "tv";
-  }
-
-  const similarityRegex =
-    /(?:movies?|shows?|series)?\s*(?:like|similar to|recommendations for)\s+(.+)/i;
-  const simMatch = q.match(similarityRegex);
-  if (simMatch && simMatch[1]) {
-    result.isSimilarity = true;
-    result.similarTitles = [simMatch[1].trim()];
-    return result;
-  }
-
-  let personName = null;
-  const byRegex = /(?:directed by|starring|by|with|featuring)\s+([a-zA-Z\s]+)/i;
-  const moviesByRegex = /\b([a-zA-Z\s]+?)\s+(?:movies|shows|films|series)\b/i;
-
-  const byMatch = q.match(byRegex);
-  const moviesByMatch = q.match(moviesByRegex);
-
-  if (byMatch && byMatch[1]) {
-    personName = byMatch[1].trim();
-  } else if (
-    moviesByMatch &&
-    moviesByMatch[1] &&
-    ![
-      "top",
-      "best",
-      "new",
-      "horror",
-      "scifi",
-      "sci-fi",
-      "action",
-      "comedy",
-      "romance",
-      "romantic",
-      "thriller",
-      "drama",
-      "animated",
-      "animation",
-      "fantasy",
-      "family",
-      "korean",
-      "japanese",
-      "french",
-      "spanish",
-      "hindi",
-    ].includes(moviesByMatch[1].toLowerCase().trim())
-  ) {
-    personName = moviesByMatch[1].trim();
-  }
-
-  if (personName) {
-    try {
-      const searchRes = await fetchDataFromApi("/search/person", {
-        query: personName,
-        page: 1,
-      });
-      if (searchRes?.results?.length > 0) {
-        result.person = searchRes.results[0].name;
-        return result;
-      }
-    } catch (e) {
-      console.warn("Error searching person:", e);
-    }
-  }
-
-  const params = {};
-
-  const genreKeywords = {
-    28: ["action", "fight", "warrior", "explosive"],
-    12: ["adventure", "quest", "exploration", "journey"],
-    16: ["animation", "animated", "anime", "cartoon"],
-    35: ["comedy", "funny", "humor", "hilarious", "laugh"],
-    80: ["crime", "heist", "gangster", "mafia", "police", "detective"],
-    99: ["documentary", "real life", "biography"],
-    18: ["drama", "sad", "emotional", "touching", "intense"],
-    10751: ["family", "kids", "children"],
-    14: ["fantasy", "magic", "mythology"],
-    36: ["history", "historical"],
-    27: ["horror", "scary", "spooky", "ghost", "creepy", "slasher"],
-    9648: ["mystery", "puzzle", "clue"],
-    10749: ["romance", "romantic", "love", "cozy"],
-    878: ["sci-fi", "scifi", "science fiction", "space", "alien", "future"],
-    53: ["thriller", "suspense", "tension"],
-    10752: ["war", "battle", "military"],
-    37: ["western", "cowboy"],
-  };
-
-  const tvGenreKeywords = {
-    10759: ["action", "adventure", "quest"],
-    16: ["animation", "animated", "anime", "cartoon"],
-    35: ["comedy", "funny", "humor"],
-    80: ["crime", "police", "heist"],
-    99: ["documentary"],
-    18: ["drama", "sad", "emotional"],
-    10751: ["family", "kids"],
-    10762: ["kids"],
-    9648: ["mystery"],
-    10765: ["sci-fi", "scifi", "science fiction", "fantasy", "magic", "space"],
-    10768: ["war", "politics"],
-  };
-
-  const detectedGenres = [];
-  const genreMapToUse =
-    result.mediaType === "tv" ? tvGenreKeywords : genreKeywords;
-
-  for (const [id, keywords] of Object.entries(genreMapToUse)) {
-    if (keywords.some((kw) => lowerQ.includes(kw))) {
-      detectedGenres.push(id);
-    }
-  }
-
-  if (detectedGenres.length > 0) {
-    params.with_genres = detectedGenres.join(",");
-  }
-
-  const yearMatch = q.match(/\b(19|20)\d{2}\b/);
-  if (yearMatch) {
-    const yr = yearMatch[0];
-    if (result.mediaType === "tv") {
-      params.first_air_date_year = yr;
-    } else {
-      params.primary_release_year = yr;
-    }
-  }
-
-  const decadeMatch = q.match(/\b(19|20)?\d{1,2}s\b/);
-  if (decadeMatch) {
-    const decadeStr = decadeMatch[0];
-    const decadeNum = parseInt(decadeStr.replace("s", ""));
-    const startYear =
-      decadeNum < 100
-        ? decadeNum >= 70
-          ? 1900 + decadeNum
-          : 2000 + decadeNum
-        : decadeNum;
-    const endYear = startYear + 9;
-    if (result.mediaType === "movie") {
-      params.primary_release_date_gte = `${startYear}-01-01`;
-      params.primary_release_date_lte = `${endYear}-12-31`;
-    } else {
-      params.first_air_date_gte = `${startYear}-01-01`;
-      params.first_air_date_lte = `${endYear}-12-31`;
-    }
-  }
-
-  for (const [word, code] of Object.entries(LANGUAGE_MAP)) {
-    if (lowerQ.includes(word)) {
-      params.with_original_language = code;
-      break;
-    }
-  }
-
-  if (lowerQ.match(/best|top|highest rated|rating|imdb|award|oscar|academy/)) {
-    params.sort_by = "vote_average.desc";
-    params["vote_count.gte"] = 100;
-  } else if (lowerQ.match(/new|latest|recent/)) {
-    if (result.mediaType === "tv") {
-      params.sort_by = "first_air_date.desc";
-    } else {
-      params.sort_by = "release_date.desc";
-    }
-  } else {
-    params.sort_by = "popularity.desc";
-  }
-
-  result.tmdbParams = params;
-  return result;
-};
 
 const AIPlaylists = () => {
   const [query, setQuery] = useState("");
@@ -237,22 +47,63 @@ const AIPlaylists = () => {
     setResults([]);
 
     try {
-      const parsed = await parseQueryLocal(q);
+      console.log("[SMART PLAYLIST] Parsing query:", q);
+      let parsed = await parseSmartQuery(q);
+
+      parsed = applyNegativeFilters(parsed);
+
+      console.log("[SMART PLAYLIST] Parsed result:", parsed);
+
       const mt = parsed.mediaType;
       setMediaType(mt);
 
       let data = null;
 
-      if (parsed.person) {
-        data = await getMoviesByPerson(
-          parsed.person,
-          mt,
-          "popularity",
-          "director",
+      if (parsed.person && parsed.personId) {
+        console.log(
+          `[SMART PLAYLIST] Searching by person: ${parsed.person} (${parsed.crewRole || "director"})`,
         );
-      } else if (parsed.isSimilarity && parsed.similarTitles.length > 0) {
+
+        if (parsed.crewRole === "director" || parsed.crewRole === "producer") {
+          data = await getMoviesByPerson(
+            parsed.person,
+            mt,
+            "popularity",
+            "director",
+          );
+        } else if (
+          parsed.crewRole === "director of photography" ||
+          parsed.crewRole === "original music composer" ||
+          parsed.crewRole === "screenplay"
+        ) {
+          const endpoint = mt === "tv" ? "/discover/tv" : "/discover/movie";
+          data = await fetchDataFromApi(endpoint, {
+            with_crew: parsed.personId,
+            sort_by: "vote_average.desc",
+            "vote_count.gte": 50,
+            page: 1,
+          });
+        } else {
+          const endpoint = mt === "tv" ? "/discover/tv" : "/discover/movie";
+          data = await fetchDataFromApi(endpoint, {
+            with_cast: parsed.personId,
+            sort_by: "popularity.desc",
+            page: 1,
+          });
+        }
+      }
+      else if (parsed.isSimilarity && parsed.similarTitles.length > 0) {
+        console.log(
+          "[SMART PLAYLIST] Similarity search for:",
+          parsed.similarTitles,
+        );
         data = await getSimilarityResults(parsed.similarTitles, mt);
-      } else {
+      }
+      else {
+        console.log(
+          "[SMART PLAYLIST] Discover search with params:",
+          parsed.tmdbParams,
+        );
         const endpoint = mt === "tv" ? "/discover/tv" : "/discover/movie";
         data = await fetchDataFromApi(endpoint, {
           ...parsed.tmdbParams,
@@ -260,6 +111,7 @@ const AIPlaylists = () => {
         });
 
         if (!data || (data.results || []).length < 6) {
+          console.log("[SMART PLAYLIST] Few results, trying search API");
           const searchEndpoint = mt === "tv" ? "/search/tv" : "/search/movie";
           const searchData = await fetchDataFromApi(searchEndpoint, {
             query: q,
@@ -272,22 +124,25 @@ const AIPlaylists = () => {
       }
 
       if (!data || !data.results || data.results.length === 0) {
+        console.log("[SMART PLAYLIST] No results, using fallback");
         const fb = await getFallbackResults(q, mt);
         data = fb;
       }
 
       const items = (data?.results || []).slice(0, 20);
       if (items.length > 0) {
+        console.log(`[SMART PLAYLIST] Found ${items.length} results`);
         setResults(items.map((i) => ({ ...i, media_type: mt })));
         setPlaylistTitle(
           q ? `Playlist: ${q}` : "Sample Playlist: Horror Movies 2024",
         );
       } else {
+        console.log("[SMART PLAYLIST] No items found, loading default");
         runSearch("horror movies 2024");
         setPlaylistTitle("Sample Playlist: Horror Movies 2024");
       }
     } catch (e) {
-      console.error("Search error:", e);
+      console.error("[SMART PLAYLIST] Search error:", e);
       runSearch("horror movies 2024");
       setPlaylistTitle("Sample Playlist: Horror Movies 2024");
     } finally {
@@ -361,7 +216,7 @@ const AIPlaylists = () => {
           <div className="searchBar">
             <input
               type="text"
-              placeholder="e.g. 'horror movies 2024' or 'korean thrillers'"
+              placeholder="Try: 'hidden gems from 2020s', 'dark psychological thrillers', 'feel-good movies'"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyUp={(e) => e.key === "Enter" && onSubmit()}
@@ -402,6 +257,21 @@ const AIPlaylists = () => {
             >
               📂 Saved ({savedPlaylists.length})
             </button>
+          </div>
+
+          <div className="suggestion-chips">
+            {SUGGESTIONS.map((suggestion, idx) => (
+              <button
+                key={idx}
+                className="suggestion-chip"
+                onClick={() => {
+                  setQuery(suggestion);
+                  runSearch(suggestion);
+                }}
+              >
+                {suggestion}
+              </button>
+            ))}
           </div>
 
           {saveDialog.show && (

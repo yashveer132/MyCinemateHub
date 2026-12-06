@@ -2,12 +2,17 @@
 .detailsBanner {
   width: 100%;
   background-color: var(--black);
-  padding-top: 80px;
+  padding-top: 70px;
   margin-bottom: 30px;
+
   @include md {
     margin-bottom: 0;
-    padding-top: 120px;
+    padding-top: 100px;
     min-height: 700px;
+  }
+
+  @include lg {
+    padding-top: 120px;
   }
   .backdrop-img {
     width: 100%;
@@ -57,10 +62,19 @@
       }
       .posterImg {
         width: 100%;
-        max-width: 260px;
+        max-width: 200px;
         display: block;
         border-radius: 12px;
+
+        @include xs {
+          max-width: 240px;
+        }
+
         @include md {
+          max-width: 300px;
+        }
+
+        @include lg {
           max-width: 350px;
         }
       }
@@ -68,23 +82,15 @@
     .right {
       color: white;
       .title {
-        font-size: clamp(24px, 6vw, 28px);
-        line-height: 1.3;
-        @include md {
-          font-size: 34px;
-          line-height: 44px;
-        }
+        font-size: clamp(22px, 6vw, 34px);
+        line-height: 1.2;
       }
       .subtitle {
-        font-size: 16px;
-        line-height: 24px;
+        font-size: clamp(14px, 4vw, 20px);
+        line-height: 1.4;
         margin-bottom: 15px;
         font-style: italic;
         opacity: 0.5;
-        @include md {
-          font-size: 20px;
-          line-height: 28px;
-        }
       }
       .genres {
         margin-bottom: 25px;
@@ -189,16 +195,20 @@
       }
       .row {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: 1fr;
         gap: 15px;
         margin-bottom: 20px;
         justify-items: center;
         align-items: center;
 
+        @include xs {
+          grid-template-columns: repeat(2, 1fr);
+        }
+
         @include md {
           display: flex;
           align-items: center;
-          gap: 25px;
+          gap: 20px;
           margin-bottom: 25px;
           flex-wrap: wrap;
           justify-content: flex-start;
@@ -240,14 +250,53 @@
           }
         }
 
+        .interviewsBtn {
+          grid-column: 1 / -1;
+          background: linear-gradient(135deg, #8e2de2, #4a00e0);
+          color: white;
+          border: none;
+          padding: 10px 20px;
+          border-radius: 30px;
+          font-size: 14px;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: all 0.3s ease;
+          box-shadow: 0 4px 15px rgba(74, 0, 224, 0.2);
+
+          @include md {
+            grid-column: auto;
+            padding: 10px 24px;
+            font-size: 15px;
+          }
+
+          &:hover {
+            background: linear-gradient(135deg, #a855f7, #6366f1);
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(74, 0, 224, 0.4);
+          }
+
+          &:active {
+            transform: scale(1);
+          }
+        }
+
         .ratingsSection {
           display: flex;
           align-items: center;
           gap: 8px;
           justify-self: stretch;
           width: 100%;
-          justify-content: flex-start;
-          padding-left: clamp(10px, 4vw, 20px);
+          justify-content: center;
+          padding-left: 0;
+
+          @include xs {
+            justify-content: flex-start;
+            padding-left: 10px;
+          }
 
           @include md {
             gap: 12px;

@@ -170,6 +170,10 @@ export const fetchDataFromApi = async (url, params) => {
     });
     return data;
   } catch (error) {
+    if (error.response?.status === 404) {
+      return null;
+    }
+    console.error(`[TMDB API] Error fetching ${url}:`, error.message);
     return null;
   }
 };
@@ -433,7 +437,6 @@ export const fetchImdbRating = async (tmdbId, mediaType = "movie") => {
     );
 
     if (!externalIds?.imdb_id) {
-
       const movieDetails = await fetchDataFromApi(`/${mediaType}/${tmdbId}`);
       if (movieDetails && (movieDetails.title || movieDetails.name)) {
         const title = movieDetails.title || movieDetails.name;
@@ -455,7 +458,6 @@ export const fetchImdbRating = async (tmdbId, mediaType = "movie") => {
             fallbackResponse.data.imdbRating &&
             fallbackResponse.data.imdbRating !== "N/A"
           ) {
-
             const additionalRatings = {};
             if (
               fallbackResponse.data.Ratings &&

@@ -30,6 +30,42 @@
       border-radius: 12px;
       padding: 20px;
 
+      &.genreOption {
+        min-width: 260px;
+
+        .genreChartContainer {
+          width: 240px;
+          height: 180px;
+          margin: 0 auto;
+
+          .recharts-pie-label-text {
+            fill: white !important;
+            font-size: 11px;
+          }
+
+          .recharts-tooltip-content {
+            background: rgba(0, 0, 0, 0.9) !important;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: white !important;
+          }
+        }
+      }
+
+      &.noProvidersCard {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        max-width: 240px;
+
+        .noProvidersInline {
+          font-size: 13px;
+          color: rgba(255, 255, 255, 0.7);
+          line-height: 1.4;
+          margin: 0;
+        }
+      }
+
       .optionHeader {
         display: flex;
         align-items: center;

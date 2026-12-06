@@ -5,7 +5,6 @@ import { useNavigate } from "react-router-dom";
 import useFetch from "../../../hooks/useFetch";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import Img from "../../../components/lazyLoadImage/Img";
-import EpisodeHeatmap from "./EpisodeHeatmap";
 import "./style.scss";
 
 const Episodes = ({ tvId, seasonNumber, seasonData }) => {
@@ -14,6 +13,16 @@ const Episodes = ({ tvId, seasonNumber, seasonData }) => {
   const navigate = useNavigate();
 
   const handleEpisodeClick = (episodeNumber) => {
+    try {
+      sessionStorage.setItem(
+        `cinemate_return_season_${tvId}`,
+        JSON.stringify({
+          seasonNumber,
+          scrollY: window.scrollY,
+        }),
+      );
+    } catch (e) {
+    }
     navigate(`/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}`);
   };
 
@@ -58,11 +67,6 @@ const Episodes = ({ tvId, seasonNumber, seasonData }) => {
         {!loading ? (
           data?.episodes?.length > 0 ? (
             <>
-              <EpisodeHeatmap
-                episodes={data.episodes}
-                seasonNumber={seasonNumber}
-              />
-
               <div className="episodesList">
                 {data.episodes.map((episode) => (
                   <div
