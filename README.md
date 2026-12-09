@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/React-18-blue" alt="React" />
-  <img src="https://img.shields.io/badge/Vite-5-purple" alt="Vite" />
+  <img src="https://img.shields.io/badge/Vite-4-purple" alt="Vite" />
   <img src="https://img.shields.io/badge/Redux-Toolkit-purple" alt="Redux Toolkit" />
   <img src="https://img.shields.io/badge/Sass-SCSS-pink" alt="Sass" />
   <img src="https://img.shields.io/badge/Gemini%20AI-2.5%20Flash-blue" alt="Gemini AI" />
@@ -25,6 +25,7 @@
   <img src="screenshots/home.png.png" width="90%" alt="Home Page" /><br/><br/>
   <img src="screenshots/explore.png.png" width="90%" alt="Explore Page" /><br/><br/>
   <img src="screenshots/details.png.png" width="90%" alt="Details Page" /><br/><br/>
+  <img src="screenshots/videos.png.png" width="90%" alt="Videos Page" /><br/><br/>
   <img src="screenshots/person.png.png" width="90%" alt="Person Page" /><br/><br/>
   <img src="screenshots/comparison.png.png" width="90%" alt="Comparison Page" />
 </p>
@@ -47,8 +48,8 @@ To achieve this, the project uses a focused, high-performance tech stack:
 * **UI & Component Layer**: Built with **React 18** and **Vite** for fast, modular rendering. Styled using **Sass (SCSS)** with structured mixins for fluid layouts, custom scrollbars, and glassmorphic components.
 * **Global State & Cache Orchestration**: Powered by **Redux Toolkit** to synchronize user lists, watch history, and search states across components.
 * **Generative Intelligence**: Powered by **Google Gemini 2.5 Flash** (via `@google/generative-ai`) for personalized taste analysis, custom recommendations, and AI-assisted search query correction.
-* **Cinematic & Community Data**: Integrates data streams from **TMDb** (core metadata), **OMDb** (IMDb ratings), **Reddit API** (social discussions), **Wikidata SPARQL** (award registries), **MusicBrainz** (soundtracks), and **Wikiquote/Wikipedia** (dialogue and trivia).
-* **Data Visualization**: Built with **Recharts** to generate interactive pie, bar, and area graphs.
+* **Cinematic & Community Data**: Integrates data streams from **TMDb** (core metadata), **OMDb** (IMDb, Rotten Tomatoes, and Metacritic ratings), **Reddit API** (social discussions), **Wikidata SPARQL** (award registries), and **YouTube Data API v3** (trailers, interviews, and soundtracks).
+* **Data Visualization**: Built with **Recharts** to generate interactive pie and bar graphs.
 
 ---
 
@@ -73,8 +74,8 @@ graph TD
 2. **Component Layer**: React components read local state and dispatch actions to the Redux Store for globally shared states.
 3. **Redux Store**: Acts as the single source of truth, organizing lists (Favorites, Watch Later, Watched) and global UI states.
 4. **API Services Layer**: Manages outbound HTTP requests via Axios.
-5. **Cache Layer**: Before making external requests for ratings or quotes, the services layer checks an in-memory cache (`Map`). On a hit, it immediately returns the data.
-6. **External APIs**: On a cache miss, the app queries the respective third-party API (Gemini, TMDb, OMDb, Reddit, Wikidata, MusicBrainz, Wikipedia, Wikiquote, YouTube), saves the response to the cache layer, and updates the Redux store to trigger a re-render.
+5. **Cache Layer**: Before making external requests for ratings or awards, the services layer checks an in-memory cache (`Map`). On a hit, it immediately returns the data.
+6. **External APIs**: On a cache miss, the app queries the respective third-party API (Gemini, TMDb, OMDb, Reddit, Wikidata, YouTube), saves the response to the cache layer, and updates the Redux store to trigger a re-render.
 
 ---
 
@@ -92,7 +93,7 @@ Google Gemini API (using the `gemini-2.5-flash` model) is integrated into the ap
 
 
 ### 2. AI-Assisted Search Query Correction (Search Bar)
-* **Spelling Auto-Correction**: When a user inputs a query in the search bar, the app uses Gemini to analyze the text. It automatically detects and corrects any spelling mistakes or typos in movie titles, show names, or actor names before sending the query to the TMDb database. This ensures users find the correct content even with imperfect inputs.
+* **Spelling Auto-Correction**: When a user searches for a title and the initial TMDb query returns no results, the app uses Gemini as a fallback to detect and correct spelling mistakes or typos in movie titles, show names, or actor names and automatically re-queries TMDb. This ensures users find the correct content even with imperfect inputs.
 
 ---
 
@@ -120,11 +121,9 @@ A comprehensive directory for searching and filtering content:
 ### 3. Movie & TV Details Page
 A comprehensive hub for a single title, integrating several specialized components:
 * **Consolidated Ratings**: Aggregates and displays scores from **TMDb**, **IMDb**, **Rotten Tomatoes**, and **Metacritic** on a single panel.
-* **Memorable Quotes**: Pulls iconic, authentic dialogue from the **Wikiquote API** (cached locally for faster load times).
-* **Wikipedia Trivia**: Extracts production facts, trivia, and easter eggs through Wikipedia APIs.
 * **Enriched Awards**: Displays major wins (Oscars, Golden Globes, Emmys) by combining OMDb summaries with real-time **Wikidata SPARQL** background queries.
 * **International Release Dates**: Displays a searchable, paginated list of release dates and ratings across different countries from TMDb.
-* **Soundtracks & Songs**: Connects to the **MusicBrainz API** to show the official soundtrack tracklist and song lengths.
+* **Soundtracks & Songs**: Connects to the **YouTube Data API v3** to surface official soundtracks, themes, and music videos.
 * **TV Series Binge Calculator**: Calculates the total running time of a TV series across all episodes and seasons, and estimates how long it takes to binge at different speeds (1x, 1.25x, 1.5x, 2x).
 
 ### 4. Person (People) Page
@@ -162,20 +161,18 @@ Enables side-by-side analysis of multiple titles:
 <h2 align="center">🔌 Third-Party API Integrations</h2>
 
 1. **TMDb (The Movie Database) API**: Core movie/TV metadata, cast details, trending lists, and images.
-2. **OMDb (Open Movie Database) API & IMDb**: Aggregated rating scores (IMDb, Rotten Tomatoes, Metacritic).
+2. **OMDb (Open Movie Database) API & IMDb**: Aggregated rating scores (IMDb, Rotten Tomatoes, Metacritic) and award summaries.
 3. **Reddit API**: Integrates community discussions and reviews from movie subreddits.
 4. **Wikidata SPARQL API**: Background queries for detailed historical award win records.
-5. **MusicBrainz API**: Soundtrack album releases and tracklistings.
-6. **Wikiquote & Wikipedia APIs**: Retrieves movie quotes and production trivia, providing users with contextual, encyclopedic details.
-7. **Google Gemini API**: Generative AI personalized user taste profile analytics, recommendations, and search spelling correction.
-8. **YouTube**: Official trailer playback via embedded player.
+5. **Google Gemini API**: Generative AI personalized user taste profile analytics, recommendations, and search spelling correction.
+6. **YouTube Data API v3 & Embedded Player**: Official trailer playback, cast interviews, and soundtracks.
 
 ---
 
 <h2 align="center">⚡ Performance Optimizations</h2>
 
-### 1. Dual Ratings & Quotes Cache
-To prevent API rate-limiting and improve speed, the app caches ratings and quotes in a JavaScript `Map`. Cached items are returned instantly, cutting down duplicate network requests.
+### 1. Ratings & Awards Cache
+To prevent API rate-limiting and improve speed, the app caches ratings and award records in a JavaScript `Map`. Cached items are returned instantly, cutting down duplicate network requests.
 
 ### 2. Image Lazy Loading
 Uses `react-lazy-load-image-component` to defer loading posters and backdrops until they enter the viewport, saving network bandwidth and keeping scroll performance smooth.
@@ -189,7 +186,6 @@ MyCinemateHub aggregates information from:
 * **OMDb**: Multi-platform ratings (IMDb, Rotten Tomatoes, Metacritic).
 * **Reddit**: Community discussions and reviews.
 * **Wikidata**: Verified historical awards records (via SPARQL).
-* **MusicBrainz**: Soundtrack albums and tracklists.
-* **Wikipedia & Wikiquote**: Production trivia, fun facts, and dialogue quotes.
+* **YouTube**: Official trailers, cast interviews, and soundtracks.
 
 *Note: Data availability and detail depth depend on third-party API coverage and uptime.*
