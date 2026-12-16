@@ -60,11 +60,13 @@
       }
 
       @keyframes pulse {
+
         0%,
         100% {
           transform: scale(1);
           box-shadow: 0 8px 25px rgba(218, 47, 104, 0.4);
         }
+
         50% {
           transform: scale(1.05);
           box-shadow: 0 12px 35px rgba(218, 47, 104, 0.6);
@@ -74,11 +76,9 @@
       .vsLine {
         width: 2px;
         flex: 1;
-        background: linear-gradient(
-          to bottom,
-          rgba(218, 47, 104, 0.3),
-          transparent
-        );
+        background: linear-gradient(to bottom,
+            rgba(218, 47, 104, 0.3),
+            transparent);
         margin-top: 20px;
         min-height: 200px;
       }
@@ -201,7 +201,6 @@
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                background-color: blue;
                 width: 60px;
                 height: 60px;
 
@@ -278,15 +277,24 @@
           letter-spacing: 0.5px;
         }
 
+        .crewChips {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 8px;
+        }
+
         .creatorName {
-          font-size: 1rem;
+          font-size: 0.95rem;
           color: rgba(255, 255, 255, 0.9);
           font-weight: 600;
-          padding: 10px 16px;
-          background: rgba(0, 0, 0, 0.2);
+          padding: 9px 15px;
+          background: rgba(0, 0, 0, 0.25);
+          border: none;
           border-radius: 8px;
           border-left: 3px solid rgba(255, 255, 255, 0.2);
           display: inline-block;
+          cursor: pointer;
           transition: all 0.3s ease;
 
           &:hover {
@@ -416,11 +424,9 @@
             }
 
             &.sharedCast {
-              background: linear-gradient(
-                90deg,
-                rgba(255, 193, 7, 0.1),
-                transparent
-              );
+              background: linear-gradient(90deg,
+                  rgba(255, 193, 7, 0.1),
+                  transparent);
               border-left: 3px solid #ffc107;
               padding-left: 12px;
               color: white;
@@ -480,7 +486,7 @@
 
   .searchResults {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 15px;
     margin-bottom: 30px;
 
@@ -621,7 +627,7 @@
 
       .awardsDetails {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
         gap: 20px;
 
         .seriesAwards {
@@ -629,6 +635,7 @@
           border-radius: 12px;
           padding: 20px;
           border: 1px solid rgba(255, 255, 255, 0.05);
+          text-align: center;
 
           h4 {
             font-size: 1.2rem;
@@ -660,6 +667,10 @@
       border-radius: 12px;
       border: 1px solid rgba(255, 255, 255, 0.08);
 
+      @media (max-width: 640px) {
+        padding: 16px 12px;
+      }
+
       h4 {
         color: white;
         font-size: 1.2rem;
@@ -669,6 +680,7 @@
         text-transform: uppercase;
         letter-spacing: 0.5px;
       }
+
       .metricBar {
         margin-bottom: 25px;
 
@@ -716,20 +728,16 @@
             }
 
             &.bar1 {
-              background: linear-gradient(
-                90deg,
-                rgba(218, 47, 104, 0.8) 0%,
-                rgba(218, 47, 104, 0.6) 100%
-              );
+              background: linear-gradient(90deg,
+                  rgba(218, 47, 104, 0.8) 0%,
+                  rgba(218, 47, 104, 0.6) 100%);
               border: 1px solid rgba(218, 47, 104, 0.5);
             }
 
             &.bar2 {
-              background: linear-gradient(
-                90deg,
-                rgba(33, 150, 243, 0.8) 0%,
-                rgba(33, 150, 243, 0.6) 100%
-              );
+              background: linear-gradient(90deg,
+                  rgba(33, 150, 243, 0.8) 0%,
+                  rgba(33, 150, 243, 0.6) 100%);
               border: 1px solid rgba(33, 150, 243, 0.5);
             }
           }
@@ -755,19 +763,15 @@
             border-radius: 4px;
 
             &.bar1Color {
-              background: linear-gradient(
-                135deg,
-                rgba(218, 47, 104, 0.8),
-                rgba(218, 47, 104, 0.6)
-              );
+              background: linear-gradient(135deg,
+                  rgba(218, 47, 104, 0.8),
+                  rgba(218, 47, 104, 0.6));
             }
 
             &.bar2Color {
-              background: linear-gradient(
-                135deg,
-                rgba(33, 150, 243, 0.8),
-                rgba(33, 150, 243, 0.6)
-              );
+              background: linear-gradient(135deg,
+                  rgba(33, 150, 243, 0.8),
+                  rgba(33, 150, 243, 0.6));
             }
           }
         }
@@ -777,7 +781,7 @@
 
   .metricsGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     gap: 25px;
 
     .metricCard {

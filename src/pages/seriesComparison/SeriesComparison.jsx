@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import useFetch from "../../hooks/useFetch";
@@ -7,170 +7,372 @@ import {
   fetchAwardsData,
   fetchWikidataBackground,
 } from "../../utils/awardsCache";
+import {
+  safeBarPercent,
+  formatNumber,
+  formatBingeDuration,
+  parseRottenTomatoes,
+  parseMetacritic,
+  getCertification,
+  getKeyCrew,
+  getAwardsStats,
+  getDataSourceLabel,
+  getWinner,
+  computeVerdictScorecard,
+} from "../../utils/comparisonHelpers";
+import ComparisonSelector from "../../components/comparison/ComparisonSelector";
+import VerdictScorecard from "../../components/comparison/VerdictScorecard";
+import ComparisonCharts from "../../components/comparison/ComparisonCharts";
+import DecisionHelper from "../../components/comparison/DecisionHelper";
+import SharedDnaSection from "../../components/comparison/SharedDnaSection";
+import {
+  UniqueVibes,
+  OverlapRecommendations,
+} from "../../components/comparison/ComparisonExtras";
+import TrailerFaceOff from "../../components/comparison/TrailerFaceOff";
 import Img from "../../components/lazyLoadImage/Img";
 import CircleRating from "../../components/circleRating/CircleRating";
 import ImdbRating from "../../components/imdbRating/ImdbRating";
 import ContentWrapper from "../../components/contentWrapper/ContentWrapper";
 import Spinner from "../../components/spinner/Spinner";
-import MovieCard from "../../components/movieCard/MovieCard";
-import Carousel from "../../components/carousel/Carousel";
 import PosterFallback from "../../assets/no-poster.png";
-import "./style.scss";
 import formatDate from "../../utils/formatDate";
+import "./style.scss";
+
+const APPEND_PARAMS =
+  "credits,videos,watch/providers,content_ratings,keywords,external_ids,recommendations";
+
+const fetchSeriesSeasonStats = async (series) => {
+  if (!series?.id || !series?.seasons?.length) return null;
+  const regularSeasons = series.seasons
+    .filter((s) => s.season_number > 0)
+    .slice(0, 12);
+  if (regularSeasons.length === 0) return null;
+
+  const responses = await Promise.all(
+    regularSeasons.map((s) =>
+      fetchDataFromApi(`/tv/${series.id}/season/${s.season_number}`).catch(
+        () => null,
+      ),
+    ),
+  );
+
+  const seasonAvgs = [];
+  let bestEpisode = null;
+  let totalMinutes = 0;
+
+  responses.forEach((seasonData, idx) => {
+    const seasonNum = regularSeasons[idx].season_number;
+    const episodes = seasonData?.episodes || [];
+    const rated = episodes.filter((ep) => ep.vote_average > 0);
+    const avg =
+      rated.length > 0
+        ? Number(
+          (
+            rated.reduce((sum, ep) => sum + ep.vote_average, 0) / rated.length
+          ).toFixed(2),
+        )
+        : null;
+
+    if (avg !== null) {
+      seasonAvgs.push({
+        seasonNumber: seasonNum,
+        avg,
+        eps: episodes.length,
+      });
+    }
+
+    episodes.forEach((ep) => {
+      if (ep.runtime) totalMinutes += ep.runtime;
+      if (
+        ep.vote_average > 0 &&
+        (!bestEpisode || ep.vote_average > bestEpisode.vote_average)
+      ) {
+        bestEpisode = {
+          name: ep.name,
+          season: seasonNum,
+          episode: ep.episode_number,
+          vote_average: ep.vote_average,
+        };
+      }
+    });
+  });
+
+  if (totalMinutes === 0 && series.number_of_episodes) {
+    const avgEpLen = series.episode_run_time?.[0] || 45;
+    totalMinutes = series.number_of_episodes * avgEpLen;
+  }
+
+  const overallAvg =
+    seasonAvgs.length > 0
+      ? seasonAvgs.reduce((sum, s) => sum + s.avg, 0) / seasonAvgs.length
+      : series.vote_average || 0;
+
+  return {
+    seasonAvgs,
+    overallAvg: Number(overallAvg.toFixed(2)),
+    bestEpisode,
+    totalMinutes,
+  };
+};
 
 const SeriesComparison = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedSeries2, setSelectedSeries2] = useState(null);
   const [similarSeries, setSimilarSeries] = useState([]);
   const [imdbData1, setImdbData1] = useState(null);
   const [imdbData2, setImdbData2] = useState(null);
   const [awardsData1, setAwardsData1] = useState(null);
   const [awardsData2, setAwardsData2] = useState(null);
+  const [seasonStats1, setSeasonStats1] = useState(null);
+  const [seasonStats2, setSeasonStats2] = useState(null);
+  const [modalSlot, setModalSlot] = useState(null);
 
   const { url } = useSelector((state) => state.home);
+  const posterUrl = url?.poster || "https://image.tmdb.org/t/p/w500";
 
   const id1 = searchParams.get("series1");
-  const id2 = searchParams.get("series2") || selectedSeries2;
+  const id2 = searchParams.get("series2");
 
   const { data: series1, loading: loading1 } = useFetch(
-    id1 ? `/tv/${id1}` : null,
+    id1 ? `/tv/${id1}?append_to_response=${APPEND_PARAMS}` : null,
   );
-  const { data: credits1, loading: creditsLoading1 } = useFetch(
-    id1 ? `/tv/${id1}/credits` : null,
-  );
-
   const { data: series2, loading: loading2 } = useFetch(
-    id2 ? `/tv/${id2}` : null,
-  );
-  const { data: credits2, loading: creditsLoading2 } = useFetch(
-    id2 ? `/tv/${id2}/credits` : null,
+    id2 ? `/tv/${id2}?append_to_response=${APPEND_PARAMS}` : null,
   );
 
-  const { data: searchResults, loading: searchLoading } = useFetch(
-    searchQuery ? `/search/tv?query=${searchQuery}&page=1` : null,
-  );
+  useEffect(() => {
+    setImdbData1(null);
+    setSeasonStats1(null);
+  }, [id1]);
 
-  const loading = loading1 || loading2 || creditsLoading1 || creditsLoading2;
+  useEffect(() => {
+    setImdbData2(null);
+    setSeasonStats2(null);
+  }, [id2]);
 
-  const handleSearch = () => {
-    if (searchQuery.trim()) {
-    }
-  };
-
-  const selectSeries2 = (series) => {
-    setSelectedSeries2(series.id);
-    setSearchParams({ series1: id1, series2: series.id });
-  };
-
-  React.useEffect(() => {
-    if (!series1?.genres?.length) return;
+  useEffect(() => {
+    if (!series1?.genres?.length || id2) return;
     const genreIds = series1.genres.map((g) => g.id).join(",");
     fetchDataFromApi(
       `/discover/tv?with_genres=${genreIds}&sort_by=popularity.desc&page=1`,
     )
       .then((res) => {
-        const list = (res.results || [])
-          .filter((s) => s.id !== series1.id)
-          .slice(0, 10);
+        const list = (res?.results || [])
+          .filter((s) => String(s.id) !== String(series1.id))
+          .slice(0, 12);
         setSimilarSeries(list);
       })
       .catch(() => setSimilarSeries([]));
-  }, [series1]);
+  }, [series1, id2]);
 
-  React.useEffect(() => {
+  useEffect(() => {
+    let active = true;
+    if (series1?.id && series2?.id) {
+      fetchSeriesSeasonStats(series1).then((stats) => {
+        if (active) setSeasonStats1(stats);
+      });
+      fetchSeriesSeasonStats(series2).then((stats) => {
+        if (active) setSeasonStats2(stats);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [series1, series2]);
+
+  useEffect(() => {
     let isMounted = true;
-    const loadAwards1 = async () => {
-      if (series1 && series1.id) {
-        try {
-          const initialData = await fetchAwardsData({
-            id: series1.id,
-            media_type: "tv",
-          });
-
-          if (!isMounted) return;
-          setAwardsData1(initialData);
-
-          if (!initialData.isComplete && initialData.imdbId) {
-            const enrichedData = await fetchWikidataBackground(
-              series1.id,
-              "tv",
-              initialData.imdbId,
-              initialData,
-            );
-
-            if (isMounted && enrichedData) {
-              setAwardsData1(enrichedData);
-            }
-          }
-        } catch (error) {
-          console.error("Failed to load awards for series 1:", error);
-          if (isMounted) setAwardsData1(null);
+    const loadAwards = async (series, setter) => {
+      if (!series?.id) {
+        setter(null);
+        return;
+      }
+      try {
+        const initialData = await fetchAwardsData({
+          id: series.id,
+          media_type: "tv",
+        });
+        if (!isMounted) return;
+        setter(initialData);
+        if (initialData && !initialData.isComplete && initialData.imdbId) {
+          const enrichedData = await fetchWikidataBackground(
+            series.id,
+            "tv",
+            initialData.imdbId,
+            initialData,
+          );
+          if (isMounted && enrichedData) setter(enrichedData);
         }
+      } catch {
+        if (isMounted) setter(null);
       }
     };
-    loadAwards1();
+    loadAwards(series1, setAwardsData1);
     return () => {
       isMounted = false;
     };
   }, [series1]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     let isMounted = true;
-    const loadAwards2 = async () => {
-      if (series2 && series2.id) {
-        try {
-          const initialData = await fetchAwardsData({
-            id: series2.id,
-            media_type: "tv",
-          });
-
-          if (!isMounted) return;
-          setAwardsData2(initialData);
-
-          if (!initialData.isComplete && initialData.imdbId) {
-            const enrichedData = await fetchWikidataBackground(
-              series2.id,
-              "tv",
-              initialData.imdbId,
-              initialData,
-            );
-
-            if (isMounted && enrichedData) {
-              setAwardsData2(enrichedData);
-            }
-          }
-        } catch (error) {
-          console.error("Failed to load awards for series 2:", error);
-          if (isMounted) setAwardsData2(null);
+    const loadAwards = async (series, setter) => {
+      if (!series?.id) {
+        setter(null);
+        return;
+      }
+      try {
+        const initialData = await fetchAwardsData({
+          id: series.id,
+          media_type: "tv",
+        });
+        if (!isMounted) return;
+        setter(initialData);
+        if (initialData && !initialData.isComplete && initialData.imdbId) {
+          const enrichedData = await fetchWikidataBackground(
+            series.id,
+            "tv",
+            initialData.imdbId,
+            initialData,
+          );
+          if (isMounted && enrichedData) setter(enrichedData);
         }
+      } catch {
+        if (isMounted) setter(null);
       }
     };
-    loadAwards2();
+    loadAwards(series2, setAwardsData2);
     return () => {
       isMounted = false;
     };
   }, [series2]);
 
-  if (!id1) {
+  const handleSelectPair = (newId1, newId2) => {
+    setSearchParams({ series1: String(newId1), series2: String(newId2) });
+  };
+
+  const handleSelectSlot2 = (series) => {
+    if (String(series.id) === String(id1)) return;
+    setSearchParams({ series1: String(id1), series2: String(series.id) });
+  };
+
+  const handleModalSelect = (series) => {
+    if (modalSlot === 1) {
+      setSearchParams({ series1: String(series.id), series2: String(id2) });
+    } else if (modalSlot === 2) {
+      setSearchParams({ series1: String(id1), series2: String(series.id) });
+    }
+    setModalSlot(null);
+  };
+
+  const handleSwap = () => {
+    if (id1 && id2) {
+      setSearchParams({ series1: String(id2), series2: String(id1) });
+    }
+  };
+
+  const handleReset = () => {
+    setSearchParams({});
+  };
+
+  const awards1 = useMemo(() => getAwardsStats(awardsData1), [awardsData1]);
+  const awards2 = useMemo(() => getAwardsStats(awardsData2), [awardsData2]);
+
+  const seasonChartData = useMemo(() => {
+    if (!series1?.name || !series2?.name) return [];
+    const map1 = new Map(
+      (seasonStats1?.seasonAvgs || []).map((s) => [s.seasonNumber, s.avg]),
+    );
+    const map2 = new Map(
+      (seasonStats2?.seasonAvgs || []).map((s) => [s.seasonNumber, s.avg]),
+    );
+    const maxSeason = Math.max(
+      ...(seasonStats1?.seasonAvgs?.map((s) => s.seasonNumber) || [0]),
+      ...(seasonStats2?.seasonAvgs?.map((s) => s.seasonNumber) || [0]),
+    );
+    if (maxSeason <= 0) return [];
+    const rows = [];
+    for (let s = 1; s <= maxSeason; s++) {
+      rows.push({
+        season: `S${s}`,
+        [series1.name]: map1.has(s) ? map1.get(s) : null,
+        [series2.name]: map2.has(s) ? map2.get(s) : null,
+      });
+    }
+    return rows;
+  }, [series1, series2, seasonStats1, seasonStats2]);
+
+  const seasonMatrixData = useMemo(() => {
+    const map1 = new Map(
+      (seasonStats1?.seasonAvgs || []).map((s) => [s.seasonNumber, s]),
+    );
+    const map2 = new Map(
+      (seasonStats2?.seasonAvgs || []).map((s) => [s.seasonNumber, s]),
+    );
+    const maxSeason = Math.max(
+      ...(seasonStats1?.seasonAvgs?.map((s) => s.seasonNumber) || [0]),
+      ...(seasonStats2?.seasonAvgs?.map((s) => s.seasonNumber) || [0]),
+    );
+    if (maxSeason <= 0) return [];
+    const rows = [];
+    for (let s = 1; s <= maxSeason; s++) {
+      rows.push({
+        seasonNumber: s,
+        avg1: map1.has(s) ? map1.get(s).avg : null,
+        eps1: map1.has(s) ? map1.get(s).eps : 0,
+        avg2: map2.has(s) ? map2.get(s).avg : null,
+        eps2: map2.has(s) ? map2.get(s).eps : 0,
+      });
+    }
+    return rows;
+  }, [seasonStats1, seasonStats2]);
+
+  if (!id1 && !id2) {
     return (
       <ContentWrapper>
-        <div className="errorMessage">
-          No first series selected. Go back and select a series to compare.
+        <div className="seriesComparison">
+          <ComparisonSelector
+            mode="empty"
+            mediaType="tv"
+            onSelectPair={handleSelectPair}
+          />
         </div>
       </ContentWrapper>
     );
   }
 
-  if (loading) {
-    return <Spinner />;
+  if (loading1 || loading2) {
+    return (
+      <div className="seriesComparison">
+        <Spinner />
+      </div>
+    );
   }
 
-  if (!series1) {
+  if (id1 && !series1) {
     return (
       <ContentWrapper>
-        <div className="errorMessage">Unable to load first series data.</div>
+        <div className="seriesComparison">
+          <div className="cmpErrorState">
+            <h2>Unable to Load Series</h2>
+            <p>
+              We couldn&apos;t fetch details for the selected series. It may
+              have been removed or there was a network issue.
+            </p>
+            <div className="errorActions">
+              <button type="button" className="primary" onClick={handleReset}>
+                Choose Another Matchup
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => navigate("/")}
+              >
+                Go Home
+              </button>
+            </div>
+          </div>
+        </div>
       </ContentWrapper>
     );
   }
@@ -179,573 +381,491 @@ const SeriesComparison = () => {
     return (
       <ContentWrapper>
         <div className="seriesComparison">
-          <h1 className="pageTitle">Compare {series1.name} with...</h1>
-          <div className="searchSection">
-            <input
-              type="text"
-              placeholder="Search for a series to compare"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-            />
-            <button onClick={handleSearch}>Search</button>
-          </div>
-          {searchLoading && (
-            <div className="loadingContainer">
-              <Spinner />
-            </div>
-          )}
-          {searchResults?.results && (
-            <div className="searchResults">
-              {searchResults.results.slice(0, 10).map((series) => (
-                <div
-                  key={series.id}
-                  className="searchResultItem"
-                  onClick={() => selectSeries2(series)}
-                >
-                  <Img
-                    src={
-                      series.poster_path
-                        ? url.poster + series.poster_path
-                        : PosterFallback
-                    }
-                  />
-                  <div className="info">
-                    <h3>{series.name}</h3>
-                    <p>{formatDate(series.first_air_date)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {similarSeries.length > 0 && (
-            <Carousel
-              title="Similar Genre Picks"
-              data={similarSeries}
-              loading={false}
-              endpoint="tv"
-              onCardClick={selectSeries2}
-            />
-          )}
+          <ComparisonSelector
+            mode="pickSecond"
+            mediaType="tv"
+            item1={series1}
+            similarItems={similarSeries}
+            onSelectSlot2={handleSelectSlot2}
+            onClearSlot1={handleReset}
+          />
         </div>
       </ContentWrapper>
     );
   }
 
-  const getCommonGenres = (genres1, genres2) => {
-    const ids1 = genres1?.map((g) => g.id) || [];
-    const ids2 = genres2?.map((g) => g.id) || [];
-    return ids1.filter((id) => ids2.includes(id));
-  };
-
-  const getTopCast = (cast, limit = 5) => cast?.slice(0, limit) || [];
-
-  const getCreator = (crew) => {
-    return crew?.find(
-      (person) =>
-        person.job === "Creator" || person.job === "Executive Producer",
+  if (String(id1) === String(id2)) {
+    return (
+      <ContentWrapper>
+        <div className="seriesComparison">
+          <div className="cmpErrorState">
+            <h2>Same Series Selected Twice</h2>
+            <p>
+              You&apos;re currently comparing <strong>{series1.name}</strong>{" "}
+              with itself. Pick a different challenger for a real showdown!
+            </p>
+            <div className="errorActions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setSearchParams({ series1: String(id1) })}
+              >
+                Pick a Different Series 2
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={handleReset}
+              >
+                Start Fresh
+              </button>
+            </div>
+          </div>
+        </div>
+      </ContentWrapper>
     );
-  };
+  }
 
-  const formatNumber = (num) => {
-    if (!num) return "N/A";
-    return new Intl.NumberFormat("en-US", {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(num);
-  };
+  if (!series2) {
+    return (
+      <ContentWrapper>
+        <div className="seriesComparison">
+          <div className="cmpErrorState">
+            <h2>Unable to Load Second Series</h2>
+            <p>We couldn&apos;t load the second series for this comparison.</p>
+            <div className="errorActions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setSearchParams({ series1: String(id1) })}
+              >
+                Pick Another Challenger
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={handleReset}
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      </ContentWrapper>
+    );
+  }
 
-  const commonGenres = getCommonGenres(series1.genres, series2.genres);
-  const cast1 = getTopCast(credits1?.cast);
-  const cast2 = getTopCast(credits2?.cast);
-  const creator1 = getCreator(credits1?.crew);
-  const creator2 = getCreator(credits2?.crew);
+  const credits1 = series1.credits;
+  const credits2 = series2.credits;
+  const commonGenres = (series1.genres || [])
+    .map((g) => g.id)
+    .filter((id) => (series2.genres || []).some((g) => g.id === id));
 
-  const sharedCast = cast1.filter((actor1) =>
-    cast2.some((actor2) => actor1.id === actor2.id),
+  const cast1 = (credits1?.cast || []).slice(0, 6);
+  const cast2 = (credits2?.cast || []).slice(0, 6);
+  const sharedCastIds = new Set(
+    cast1
+      .filter((a1) => cast2.some((a2) => a2.id === a1.id))
+      .map((a) => a.id),
   );
 
-  const getWinner = (value1, value2) => {
-    if (!value1 && !value2) return null;
-    if (!value1) return 2;
-    if (!value2) return 1;
-    return value1 > value2 ? 1 : value1 < value2 ? 2 : null;
-  };
+  const crew1 = getKeyCrew(credits1, "tv", series1);
+  const crew2 = getKeyCrew(credits2, "tv", series2);
 
-  const parseOMDBSummary = (summary) => {
-    if (!summary) return { wins: 0, nominations: 0 };
+  const scorecard = computeVerdictScorecard({
+    item1: series1,
+    item2: series2,
+    imdb1: imdbData1,
+    imdb2: imdbData2,
+    awards1,
+    awards2,
+    mediaType: "tv",
+    seasonStats1,
+    seasonStats2,
+  });
 
-    const lowerSummary = summary.toLowerCase();
+  const renderSeriesCard = (
+    series,
+    otherSeries,
+    imdbData,
+    setImdbData,
+    crew,
+    otherCrew,
+    cast,
+  ) => {
+    const rt = parseRottenTomatoes(imdbData?.additionalRatings?.rottenTomatoes);
+    const mc = parseMetacritic(imdbData?.additionalRatings?.metacritic);
+    const cert = getCertification(series, "tv");
+    const isHigherRated =
+      getWinner(series.vote_average, otherSeries.vote_average) === 1;
 
-    let wins = 0;
-    let nominations = 0;
+    const isSharedPerson = (personId, otherList) =>
+      otherList.some((p) => p.id === personId);
 
-    const winMatch = lowerSummary.match(
-      /(?:won\s+(\d+))|(?:(\d+)\s+win(?:s)?)/i,
+    return (
+      <div className="seriesCard">
+        <div className="posterSection">
+          <div
+            className="poster"
+            onClick={() => navigate(`/tv/${series.id}`)}
+            style={{ cursor: "pointer" }}
+            title={`View ${series.name} details`}
+          >
+            <Img
+              src={
+                series.poster_path
+                  ? posterUrl + series.poster_path
+                  : PosterFallback
+              }
+            />
+            {isHigherRated && (
+              <div className="winnerBadge">👑 Higher Rated</div>
+            )}
+          </div>
+
+          <div className="headerInfo">
+            <h2
+              onClick={() => navigate(`/tv/${series.id}`)}
+              style={{ cursor: "pointer" }}
+            >
+              {series.name}
+            </h2>
+            {series.tagline && (
+              <p className="tagline">&ldquo;{series.tagline}&rdquo;</p>
+            )}
+
+            <div className="ratingsContainer">
+              <div className="rating">
+                <CircleRating
+                  rating={
+                    series.vote_average ? series.vote_average.toFixed(1) : 0
+                  }
+                  voteCount={series.vote_count}
+                  showTooltip={false}
+                />
+                <span className="ratingText">
+                  TMDB ({series.vote_count?.toLocaleString() || 0})
+                </span>
+              </div>
+              <div className="rating">
+                <ImdbRating
+                  tmdbId={series.id}
+                  mediaType="tv"
+                  showTooltip={false}
+                  onDataLoaded={setImdbData}
+                />
+                {imdbData?.votes && (
+                  <span className="ratingText">IMDb ({imdbData.votes})</span>
+                )}
+              </div>
+            </div>
+
+            {(rt || mc || cert !== "NR") && (
+              <div className="criticBadgesRow">
+                {cert !== "NR" && (
+                  <span className="criticPill criticPill--cert">{cert}</span>
+                )}
+                {rt && (
+                  <span className="criticPill criticPill--rt">
+                    🍅 RT {rt.raw}
+                  </span>
+                )}
+                {mc && (
+                  <span className="criticPill criticPill--mc">
+                    MC {mc.raw}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="metaInfo">
+              <div className="metaItem">
+                <span className="icon">📅</span>
+                <span>{formatDate(series.first_air_date)}</span>
+              </div>
+              <div className="metaItem">
+                <span className="icon">📺</span>
+                <span>
+                  {series.number_of_seasons || "N/A"} Season
+                  {series.number_of_seasons !== 1 ? "s" : ""}
+                </span>
+              </div>
+              <div className="metaItem">
+                <span className="icon">🎬</span>
+                <span>{series.number_of_episodes || "N/A"} Episodes</span>
+              </div>
+              <div className="metaItem">
+                <span className="icon">🌍</span>
+                <span>{series.origin_country?.[0] || "N/A"}</span>
+              </div>
+              <div className="metaItem">
+                <span className="icon">📊</span>
+                <span>Pop: {formatNumber(series.popularity)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p className="overview">
+          {series.overview || "No synopsis available for this series."}
+        </p>
+
+        {crew.primary.length > 0 && (
+          <div className="creatorSection">
+            <h4>🎬 {crew.primaryLabel}</h4>
+            <div className="crewChips">
+              {crew.primary.map((c) => (
+                <button
+                  type="button"
+                  key={c.id}
+                  className={`creatorName ${isSharedPerson(c.id, otherCrew.primary)
+                      ? "sharedCreator"
+                      : ""
+                    }`}
+                  onClick={() => navigate(`/person/${c.id}`)}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {series.networks?.length > 0 && (
+          <div className="networkSection">
+            <h4>📺 Networks</h4>
+            <div className="networksList">
+              {series.networks.slice(0, 3).map((network) => (
+                <span
+                  key={network.id}
+                  className={
+                    otherSeries.networks?.some((n) => n.id === network.id)
+                      ? "network sharedNetwork"
+                      : "network"
+                  }
+                >
+                  {network.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {series.production_companies?.length > 0 && (
+          <div className="productionSection">
+            <h4>🏢 Production Companies</h4>
+            <div className="companiesList">
+              {series.production_companies.slice(0, 3).map((company) => (
+                <span
+                  key={company.id}
+                  className={
+                    otherSeries.production_companies?.some(
+                      (c) => c.id === company.id,
+                    )
+                      ? "company sharedCompany"
+                      : "company"
+                  }
+                >
+                  {company.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="seriesInfo">
+          <h4>📊 Series Details</h4>
+          <div className="seriesGrid">
+            <div className="seriesItem">
+              <span className="label">Status</span>
+              <span className="value">{series.status || "N/A"}</span>
+            </div>
+            <div className="seriesItem">
+              <span className="label">Type</span>
+              <span className="value">{series.type || "N/A"}</span>
+            </div>
+            <div className="seriesItem">
+              <span className="label">Language</span>
+              <span className="value">
+                {series.original_language?.toUpperCase() || "N/A"}
+              </span>
+            </div>
+            <div className="seriesItem">
+              <span className="label">Last Air Date</span>
+              <span className="value">
+                {formatDate(series.last_air_date) || "N/A"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="genresSection">
+          <h4>Genres</h4>
+          <div className="genresList">
+            {series.genres?.length > 0 ? (
+              series.genres.map((g) => (
+                <span
+                  key={g.id}
+                  className={
+                    commonGenres.includes(g.id) ? "genre commonGenre" : "genre"
+                  }
+                >
+                  {g.name}
+                </span>
+              ))
+            ) : (
+              <span className="genre">No genres available</span>
+            )}
+          </div>
+        </div>
+
+        {cast.length > 0 && (
+          <div className="cast">
+            <h3>Top Cast</h3>
+            <ul>
+              {cast.map((actor) => (
+                <li
+                  key={actor.id}
+                  className={sharedCastIds.has(actor.id) ? "sharedCast" : ""}
+                  onClick={() => navigate(`/person/${actor.id}`)}
+                  style={{ cursor: "pointer" }}
+                >
+                  {actor.name} <span style={{ opacity: 0.6 }}>as</span>{" "}
+                  {actor.character || "Cast"}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     );
-    if (winMatch) {
-      const winNum = winMatch[1] || winMatch[2];
-      if (winNum) wins = parseInt(winNum);
-    }
-
-    const nomMatch = lowerSummary.match(
-      /(?:nominated\s+for\s+(\d+))|(?:(\d+)\s+nomination(?:s)?)/i,
-    );
-    if (nomMatch) {
-      const nomNum = nomMatch[1] || nomMatch[2];
-      if (nomNum) nominations = parseInt(nomNum);
-    }
-
-    const combinedMatch = lowerSummary.match(
-      /(\d+)\s*wins?\s*&\s*(\d+)\s*nominations?/i,
-    );
-    if (combinedMatch) {
-      wins = parseInt(combinedMatch[1]);
-      nominations = parseInt(combinedMatch[2]);
-    }
-
-    return { wins, nominations };
   };
-
-  const getAwardsStats = (awardsData) => {
-    if (!awardsData) return { wins: 0, nominations: 0 };
-
-    if (awardsData.awards && awardsData.awards.length > 0) {
-      const wins = awardsData.awards.filter(
-        (award) => award.result.toLowerCase() === "won",
-      ).length;
-      const nominations = awardsData.awards.length;
-      return { wins, nominations };
-    }
-
-    if (awardsData.summary && awardsData.source === "omdb") {
-      return parseOMDBSummary(awardsData.summary);
-    }
-
-    return { wins: 0, nominations: 0 };
-  };
-
-  const getDataSourceLabel = (source) => {
-    if (!source) return "";
-    if (source === "omdb_wikidata" || source === "local_db" || source === "wikidata") {
-      return "(IMDb + Wikidata)";
-    }
-    return "(IMDb Data)";
-  };
-
-  const awards1 = getAwardsStats(awardsData1);
-  const awards2 = getAwardsStats(awardsData2);
 
   return (
     <ContentWrapper>
       <div className="seriesComparison">
-        <h1 className="pageTitle">Series Comparison</h1>
+        <h1 className="pageTitle">Series Showdown</h1>
+
+        <VerdictScorecard
+          title1={series1.name}
+          title2={series2.name}
+          scorecard={scorecard}
+          onSwap={handleSwap}
+          onChange1={() => setModalSlot(1)}
+          onChange2={() => setModalSlot(2)}
+          onReset={handleReset}
+        />
+
         <div className="comparisonContainer">
-          <div className="seriesCard">
-            <div className="posterSection">
-              <div className="poster">
-                <Img
-                  src={
-                    series1.poster_path
-                      ? url.poster + series1.poster_path
-                      : PosterFallback
-                  }
-                />
-                {getWinner(series1.vote_average, series2.vote_average) ===
-                  1 && <div className="winnerBadge">👑 Higher Rated</div>}
-              </div>
-              <div className="headerInfo">
-                <h2>{series1.name}</h2>
-                {series1.tagline && (
-                  <p className="tagline">"{series1.tagline}"</p>
-                )}
-                <div className="ratingsContainer">
-                  <div className="rating">
-                    <CircleRating
-                      rating={
-                        series1.vote_average
-                          ? series1.vote_average.toFixed(1)
-                          : 0
-                      }
-                      voteCount={series1.vote_count}
-                      showTooltip={false}
-                    />
-                    <span className="ratingText">
-                      ({series1.vote_count?.toLocaleString() || 0} votes)
-                    </span>
-                  </div>
-                  <div className="rating">
-                    <ImdbRating
-                      tmdbId={series1.id}
-                      mediaType="tv"
-                      showTooltip={false}
-                      onDataLoaded={setImdbData1}
-                    />
-                    {imdbData1?.votes && (
-                      <span className="ratingText">
-                        ({imdbData1.votes} votes)
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="metaInfo">
-                  <div className="metaItem">
-                    <span className="icon">📅</span>
-                    <span>{formatDate(series1.first_air_date)}</span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">📺</span>
-                    <span>
-                      {series1.number_of_seasons || "N/A"} Season
-                      {series1.number_of_seasons !== 1 ? "s" : ""}
-                    </span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">🎬</span>
-                    <span>{series1.number_of_episodes || "N/A"} Episodes</span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">🌍</span>
-                    <span>{series1.origin_country?.[0] || "N/A"}</span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">📊</span>
-                    <span>Popularity: {formatNumber(series1.popularity)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <p className="overview">{series1.overview}</p>
-
-            {creator1 && (
-              <div className="creatorSection">
-                <h4>🎬 Creator</h4>
-                <div
-                  className={`creatorName ${
-                    creator2 && creator1.id === creator2.id
-                      ? "sharedCreator"
-                      : ""
-                  }`}
-                >
-                  {creator1.name}
-                </div>
-              </div>
-            )}
-
-            {series1.networks?.length > 0 && (
-              <div className="networkSection">
-                <h4>📺 Networks</h4>
-                <div className="networksList">
-                  {series1.networks.slice(0, 3).map((network) => (
-                    <span
-                      key={network.id}
-                      className={
-                        series2.networks?.some((n) => n.id === network.id)
-                          ? "network sharedNetwork"
-                          : "network"
-                      }
-                    >
-                      {network.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {series1.production_companies?.length > 0 && (
-              <div className="productionSection">
-                <h4>🏢 Production Companies</h4>
-                <div className="companiesList">
-                  {series1.production_companies.slice(0, 3).map((company) => (
-                    <span
-                      key={company.id}
-                      className={
-                        series2.production_companies?.some(
-                          (c) => c.id === company.id,
-                        )
-                          ? "company sharedCompany"
-                          : "company"
-                      }
-                    >
-                      {company.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="seriesInfo">
-              <h4>📊 Series Details</h4>
-              <div className="seriesGrid">
-                <div className="seriesItem">
-                  <span className="label">Status</span>
-                  <span className="value">{series1.status || "N/A"}</span>
-                </div>
-                <div className="seriesItem">
-                  <span className="label">Type</span>
-                  <span className="value">{series1.type || "N/A"}</span>
-                </div>
-                <div className="seriesItem">
-                  <span className="label">Language</span>
-                  <span className="value">
-                    {series1.original_language?.toUpperCase() || "N/A"}
-                  </span>
-                </div>
-                <div className="seriesItem">
-                  <span className="label">Last Air Date</span>
-                  <span className="value">
-                    {formatDate(series1.last_air_date) || "N/A"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="genresSection">
-              <h4>Genres</h4>
-              <div className="genresList">
-                {series1.genres?.map((g) => (
-                  <span
-                    key={g.id}
-                    className={
-                      commonGenres.includes(g.id)
-                        ? "genre commonGenre"
-                        : "genre"
-                    }
-                  >
-                    {g.name}
-                  </span>
-                )) || <span className="genre">No genres available</span>}
-              </div>
-            </div>
-
-            <div className="cast">
-              <h3>Top Cast</h3>
-              <ul>
-                {cast1.map((actor) => (
-                  <li
-                    key={actor.id}
-                    className={
-                      sharedCast.some((shared) => shared.id === actor.id)
-                        ? "sharedCast"
-                        : ""
-                    }
-                  >
-                    {actor.name} <span style={{ opacity: 0.6 }}>as</span>{" "}
-                    {actor.character}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+          {renderSeriesCard(
+            series1,
+            series2,
+            imdbData1,
+            setImdbData1,
+            crew1,
+            crew2,
+            cast1,
+          )}
 
           <div className="vsDivider">
             <div className="vsBadge">VS</div>
             <div className="vsLine"></div>
           </div>
 
-          <div className="seriesCard">
-            <div className="posterSection">
-              <div className="poster">
-                <Img
-                  src={
-                    series2.poster_path
-                      ? url.poster + series2.poster_path
-                      : PosterFallback
-                  }
-                />
-                {getWinner(series2.vote_average, series1.vote_average) ===
-                  1 && <div className="winnerBadge">👑 Higher Rated</div>}
-              </div>
-              <div className="headerInfo">
-                <h2>{series2.name}</h2>
-                {series2.tagline && (
-                  <p className="tagline">"{series2.tagline}"</p>
-                )}
-                <div className="ratingsContainer">
-                  <div className="rating">
-                    <CircleRating
-                      rating={
-                        series2.vote_average
-                          ? series2.vote_average.toFixed(1)
-                          : 0
-                      }
-                      voteCount={series2.vote_count}
-                      showTooltip={false}
-                    />
-                    <span className="ratingText">
-                      ({series2.vote_count?.toLocaleString() || 0} votes)
-                    </span>
-                  </div>
-                  <div className="rating">
-                    <ImdbRating
-                      tmdbId={series2.id}
-                      mediaType="tv"
-                      showTooltip={false}
-                      onDataLoaded={setImdbData2}
-                    />
-                    {imdbData2?.votes && (
-                      <span className="ratingText">
-                        ({imdbData2.votes} votes)
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="metaInfo">
-                  <div className="metaItem">
-                    <span className="icon">📅</span>
-                    <span>{formatDate(series2.first_air_date)}</span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">📺</span>
-                    <span>
-                      {series2.number_of_seasons || "N/A"} Season
-                      {series2.number_of_seasons !== 1 ? "s" : ""}
-                    </span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">🎬</span>
-                    <span>{series2.number_of_episodes || "N/A"} Episodes</span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">🌍</span>
-                    <span>{series2.origin_country?.[0] || "N/A"}</span>
-                  </div>
-                  <div className="metaItem">
-                    <span className="icon">📊</span>
-                    <span>Popularity: {formatNumber(series2.popularity)}</span>
-                  </div>
-                </div>
-              </div>
+          {renderSeriesCard(
+            series2,
+            series1,
+            imdbData2,
+            setImdbData2,
+            crew2,
+            crew1,
+            cast2,
+          )}
+        </div>
+
+        <ComparisonCharts
+          title1={series1.name}
+          title2={series2.name}
+          seasonChartData={seasonChartData}
+          seasonMatrixData={seasonMatrixData}
+        />
+
+        <div className="plannerBanner">
+          <h3>⏱️ Binge-Watch Calculator &amp; Peak Episodes</h3>
+          <div className="plannerGrid">
+            <div className="plannerCard">
+              <span className="pLabel">{series1.name} Binge Time</span>
+              <span className="pValue">
+                {formatBingeDuration(seasonStats1?.totalMinutes)}
+              </span>
+              <span className="pSub">
+                {series1.number_of_episodes
+                  ? `~${Math.ceil(series1.number_of_episodes / 2)} days at 2 eps/day`
+                  : "Runtime N/A"}
+              </span>
             </div>
-
-            <p className="overview">{series2.overview}</p>
-
-            {creator2 && (
-              <div className="creatorSection">
-                <h4>🎬 Creator</h4>
-                <div
-                  className={`creatorName ${
-                    creator1 && creator1.id === creator2.id
-                      ? "sharedCreator"
-                      : ""
-                  }`}
-                >
-                  {creator2.name}
-                </div>
+            <div className="plannerCard">
+              <span className="pLabel">{series2.name} Binge Time</span>
+              <span className="pValue">
+                {formatBingeDuration(seasonStats2?.totalMinutes)}
+              </span>
+              <span className="pSub">
+                {series2.number_of_episodes
+                  ? `~${Math.ceil(series2.number_of_episodes / 2)} days at 2 eps/day`
+                  : "Runtime N/A"}
+              </span>
+            </div>
+            {seasonStats1?.bestEpisode && (
+              <div className="plannerCard">
+                <span className="pLabel">{series1.name} Peak Episode</span>
+                <span className="pValue">
+                  ★ {seasonStats1.bestEpisode.vote_average.toFixed(1)}
+                </span>
+                <span className="pSub">
+                  S{seasonStats1.bestEpisode.season}E
+                  {seasonStats1.bestEpisode.episode}:{" "}
+                  {seasonStats1.bestEpisode.name}
+                </span>
               </div>
             )}
-
-            {series2.networks?.length > 0 && (
-              <div className="networkSection">
-                <h4>📺 Networks</h4>
-                <div className="networksList">
-                  {series2.networks.slice(0, 3).map((network) => (
-                    <span
-                      key={network.id}
-                      className={
-                        series1.networks?.some((n) => n.id === network.id)
-                          ? "network sharedNetwork"
-                          : "network"
-                      }
-                    >
-                      {network.name}
-                    </span>
-                  ))}
-                </div>
+            {seasonStats2?.bestEpisode && (
+              <div className="plannerCard">
+                <span className="pLabel">{series2.name} Peak Episode</span>
+                <span className="pValue">
+                  ★ {seasonStats2.bestEpisode.vote_average.toFixed(1)}
+                </span>
+                <span className="pSub">
+                  S{seasonStats2.bestEpisode.season}E
+                  {seasonStats2.bestEpisode.episode}:{" "}
+                  {seasonStats2.bestEpisode.name}
+                </span>
               </div>
             )}
-
-            {series2.production_companies?.length > 0 && (
-              <div className="productionSection">
-                <h4>🏢 Production Companies</h4>
-                <div className="companiesList">
-                  {series2.production_companies.slice(0, 3).map((company) => (
-                    <span
-                      key={company.id}
-                      className={
-                        series1.production_companies?.some(
-                          (c) => c.id === company.id,
-                        )
-                          ? "company sharedCompany"
-                          : "company"
-                      }
-                    >
-                      {company.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="seriesInfo">
-              <h4>📊 Series Details</h4>
-              <div className="seriesGrid">
-                <div className="seriesItem">
-                  <span className="label">Status</span>
-                  <span className="value">{series2.status || "N/A"}</span>
-                </div>
-                <div className="seriesItem">
-                  <span className="label">Type</span>
-                  <span className="value">{series2.type || "N/A"}</span>
-                </div>
-                <div className="seriesItem">
-                  <span className="label">Language</span>
-                  <span className="value">
-                    {series2.original_language?.toUpperCase() || "N/A"}
-                  </span>
-                </div>
-                <div className="seriesItem">
-                  <span className="label">Last Air Date</span>
-                  <span className="value">
-                    {formatDate(series2.last_air_date) || "N/A"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="genresSection">
-              <h4>Genres</h4>
-              <div className="genresList">
-                {series2.genres?.map((g) => (
-                  <span
-                    key={g.id}
-                    className={
-                      commonGenres.includes(g.id)
-                        ? "genre commonGenre"
-                        : "genre"
-                    }
-                  >
-                    {g.name}
-                  </span>
-                )) || <span className="genre">No genres available</span>}
-              </div>
-            </div>
-
-            <div className="cast">
-              <h3>Top Cast</h3>
-              <ul>
-                {cast2.map((actor) => (
-                  <li
-                    key={actor.id}
-                    className={
-                      sharedCast.some((shared) => shared.id === actor.id)
-                        ? "sharedCast"
-                        : ""
-                    }
-                  >
-                    {actor.name} <span style={{ opacity: 0.6 }}>as</span>{" "}
-                    {actor.character}
-                  </li>
-                ))}
-              </ul>
-            </div>
           </div>
         </div>
 
+        <SharedDnaSection
+          item1={series1}
+          item2={series2}
+          credits1={credits1}
+          credits2={credits2}
+          mediaType="tv"
+        />
+
+        <UniqueVibes item1={series1} item2={series2} mediaType="tv" />
+
+        <DecisionHelper
+          item1={series1}
+          item2={series2}
+          imdb1={imdbData1}
+          imdb2={imdbData2}
+          awards1={awards1}
+          awards2={awards2}
+          mediaType="tv"
+        />
+
         <div className="comparisonMetrics">
-          <h3>Awards & Nominations Comparison</h3>
+          <h3>Awards &amp; Nominations Comparison</h3>
 
           <div className="awardsComparison">
             <div className="awardsStats">
@@ -753,7 +873,8 @@ const SeriesComparison = () => {
                 <div className="statLabel">🏆 Awards Won</div>
                 <div className="statValues">
                   <div
-                    className={`statValue ${getWinner(awards1.wins, awards2.wins) === 1 ? "winner" : ""}`}
+                    className={`statValue ${getWinner(awards1.wins, awards2.wins) === 1 ? "winner" : ""
+                      }`}
                   >
                     {awards1.wins}
                   </div>
@@ -767,7 +888,8 @@ const SeriesComparison = () => {
                 <div className="vs">VS</div>
                 <div className="statValues">
                   <div
-                    className={`statValue ${getWinner(awards2.wins, awards1.wins) === 1 ? "winner" : ""}`}
+                    className={`statValue ${getWinner(awards2.wins, awards1.wins) === 1 ? "winner" : ""
+                      }`}
                   >
                     {awards2.wins}
                   </div>
@@ -784,7 +906,10 @@ const SeriesComparison = () => {
                 <div className="statLabel">📋 Nominations</div>
                 <div className="statValues">
                   <div
-                    className={`statValue ${getWinner(awards1.nominations, awards2.nominations) === 1 ? "winner" : ""}`}
+                    className={`statValue ${getWinner(awards1.nominations, awards2.nominations) === 1
+                        ? "winner"
+                        : ""
+                      }`}
                   >
                     {awards1.nominations}
                   </div>
@@ -798,7 +923,10 @@ const SeriesComparison = () => {
                 <div className="vs">VS</div>
                 <div className="statValues">
                   <div
-                    className={`statValue ${getWinner(awards2.nominations, awards1.nominations) === 1 ? "winner" : ""}`}
+                    className={`statValue ${getWinner(awards2.nominations, awards1.nominations) === 1
+                        ? "winner"
+                        : ""
+                      }`}
                   >
                     {awards2.nominations}
                   </div>
@@ -817,10 +945,10 @@ const SeriesComparison = () => {
                 {awardsData1?.summary && (
                   <div className="seriesAwards">
                     <h4>
-                      {series1.name} Awards
+                      {series1.name} Awards{" "}
                       {awardsData1?.source && (
                         <span className="sectionSource">
-                          {" "}{getDataSourceLabel(awardsData1.source)}
+                          {getDataSourceLabel(awardsData1.source)}
                         </span>
                       )}
                     </h4>
@@ -831,10 +959,10 @@ const SeriesComparison = () => {
                 {awardsData2?.summary && (
                   <div className="seriesAwards">
                     <h4>
-                      {series2.name} Awards
+                      {series2.name} Awards{" "}
                       {awardsData2?.source && (
                         <span className="sectionSource">
-                          {" "}{getDataSourceLabel(awardsData2.source)}
+                          {getDataSourceLabel(awardsData2.source)}
                         </span>
                       )}
                     </h4>
@@ -849,26 +977,26 @@ const SeriesComparison = () => {
           <div className="visualComparison">
             <div className="comparisonBars">
               <div className="metricBar">
-                <span className="metricName">Rating</span>
+                <span className="metricName">TMDB Rating</span>
                 <div className="barContainer">
                   <div
                     className="bar bar1"
                     style={{
-                      width: `${(series1.vote_average / 10) * 100}%`,
+                      width: `${safeBarPercent(series1.vote_average, 10)}%`,
                     }}
                   >
                     <span className="barLabel">
-                      {series1.vote_average?.toFixed(1)}
+                      {series1.vote_average?.toFixed(1) || "N/A"}
                     </span>
                   </div>
                   <div
                     className="bar bar2"
                     style={{
-                      width: `${(series2.vote_average / 10) * 100}%`,
+                      width: `${safeBarPercent(series2.vote_average, 10)}%`,
                     }}
                   >
                     <span className="barLabel">
-                      {series2.vote_average?.toFixed(1)}
+                      {series2.vote_average?.toFixed(1) || "N/A"}
                     </span>
                   </div>
                 </div>
@@ -880,11 +1008,12 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar1"
                     style={{
-                      width: `${Math.min(
-                        (series1.popularity /
-                          Math.max(series1.popularity, series2.popularity)) *
-                          100,
-                        100,
+                      width: `${safeBarPercent(
+                        series1.popularity,
+                        Math.max(
+                          series1.popularity || 0,
+                          series2.popularity || 0,
+                        ),
                       )}%`,
                     }}
                   >
@@ -895,11 +1024,12 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar2"
                     style={{
-                      width: `${Math.min(
-                        (series2.popularity /
-                          Math.max(series1.popularity, series2.popularity)) *
-                          100,
-                        100,
+                      width: `${safeBarPercent(
+                        series2.popularity,
+                        Math.max(
+                          series1.popularity || 0,
+                          series2.popularity || 0,
+                        ),
                       )}%`,
                     }}
                   >
@@ -916,20 +1046,13 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar1"
                     style={{
-                      width:
-                        series1.number_of_seasons && series2.number_of_seasons
-                          ? `${Math.min(
-                              (series1.number_of_seasons /
-                                Math.max(
-                                  series1.number_of_seasons,
-                                  series2.number_of_seasons,
-                                )) *
-                                100,
-                              100,
-                            )}%`
-                          : series1.number_of_seasons
-                            ? "100%"
-                            : "0%",
+                      width: `${safeBarPercent(
+                        series1.number_of_seasons,
+                        Math.max(
+                          series1.number_of_seasons || 0,
+                          series2.number_of_seasons || 0,
+                        ),
+                      )}%`,
                     }}
                   >
                     <span className="barLabel">
@@ -939,20 +1062,13 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar2"
                     style={{
-                      width:
-                        series1.number_of_seasons && series2.number_of_seasons
-                          ? `${Math.min(
-                              (series2.number_of_seasons /
-                                Math.max(
-                                  series1.number_of_seasons,
-                                  series2.number_of_seasons,
-                                )) *
-                                100,
-                              100,
-                            )}%`
-                          : series2.number_of_seasons
-                            ? "100%"
-                            : "0%",
+                      width: `${safeBarPercent(
+                        series2.number_of_seasons,
+                        Math.max(
+                          series1.number_of_seasons || 0,
+                          series2.number_of_seasons || 0,
+                        ),
+                      )}%`,
                     }}
                   >
                     <span className="barLabel">
@@ -968,20 +1084,13 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar1"
                     style={{
-                      width:
-                        series1.number_of_episodes && series2.number_of_episodes
-                          ? `${Math.min(
-                              (series1.number_of_episodes /
-                                Math.max(
-                                  series1.number_of_episodes,
-                                  series2.number_of_episodes,
-                                )) *
-                                100,
-                              100,
-                            )}%`
-                          : series1.number_of_episodes
-                            ? "100%"
-                            : "0%",
+                      width: `${safeBarPercent(
+                        series1.number_of_episodes,
+                        Math.max(
+                          series1.number_of_episodes || 0,
+                          series2.number_of_episodes || 0,
+                        ),
+                      )}%`,
                     }}
                   >
                     <span className="barLabel">
@@ -991,20 +1100,13 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar2"
                     style={{
-                      width:
-                        series1.number_of_episodes && series2.number_of_episodes
-                          ? `${Math.min(
-                              (series2.number_of_episodes /
-                                Math.max(
-                                  series1.number_of_episodes,
-                                  series2.number_of_episodes,
-                                )) *
-                                100,
-                              100,
-                            )}%`
-                          : series2.number_of_episodes
-                            ? "100%"
-                            : "0%",
+                      width: `${safeBarPercent(
+                        series2.number_of_episodes,
+                        Math.max(
+                          series1.number_of_episodes || 0,
+                          series2.number_of_episodes || 0,
+                        ),
+                      )}%`,
                     }}
                   >
                     <span className="barLabel">
@@ -1020,11 +1122,12 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar1"
                     style={{
-                      width: `${Math.min(
-                        (series1.vote_count /
-                          Math.max(series1.vote_count, series2.vote_count)) *
-                          100,
-                        100,
+                      width: `${safeBarPercent(
+                        series1.vote_count,
+                        Math.max(
+                          series1.vote_count || 0,
+                          series2.vote_count || 0,
+                        ),
                       )}%`,
                     }}
                   >
@@ -1035,11 +1138,12 @@ const SeriesComparison = () => {
                   <div
                     className="bar bar2"
                     style={{
-                      width: `${Math.min(
-                        (series2.vote_count /
-                          Math.max(series1.vote_count, series2.vote_count)) *
-                          100,
-                        100,
+                      width: `${safeBarPercent(
+                        series2.vote_count,
+                        Math.max(
+                          series1.vote_count || 0,
+                          series2.vote_count || 0,
+                        ),
                       )}%`,
                     }}
                   >
@@ -1062,213 +1166,21 @@ const SeriesComparison = () => {
               </div>
             </div>
           </div>
-
-          <div className="metricsGrid">
-            <div className="metricCard">
-              <div className="metricLabel">⭐ Rating Comparison</div>
-              <div className="metricValue">
-                {series1.vote_average && series2.vote_average ? (
-                  series1.vote_average > series2.vote_average ? (
-                    <>
-                      <span className="highlight">{series1.name}</span> leads by{" "}
-                      {(series1.vote_average - series2.vote_average).toFixed(1)}{" "}
-                      points
-                    </>
-                  ) : series2.vote_average > series1.vote_average ? (
-                    <>
-                      <span className="highlight">{series2.name}</span> leads by{" "}
-                      {(series2.vote_average - series1.vote_average).toFixed(1)}{" "}
-                      points
-                    </>
-                  ) : (
-                    "Both series are rated equally"
-                  )
-                ) : (
-                  "Rating data not available"
-                )}
-              </div>
-            </div>
-
-            <div className="metricCard">
-              <div className="metricLabel">🎭 Common Genres</div>
-              <div className="metricValue">
-                {commonGenres.length > 0
-                  ? series1.genres
-                      .filter((g) => commonGenres.includes(g.id))
-                      .map((g) => g.name)
-                      .join(", ")
-                  : "No common genres"}
-              </div>
-            </div>
-
-            <div className="metricCard">
-              <div className="metricLabel">👥 Shared Cast</div>
-              <div className="metricValue">
-                {sharedCast.length > 0
-                  ? `${sharedCast.length} shared actor${
-                      sharedCast.length > 1 ? "s" : ""
-                    }: ${sharedCast.map((a) => a.name).join(", ")}`
-                  : "No shared cast members"}
-              </div>
-            </div>
-
-            {creator1 && creator2 && (
-              <div className="metricCard">
-                <div className="metricLabel">🎬 Creators</div>
-                <div className="metricValue">
-                  {creator1.id === creator2.id ? (
-                    <>
-                      <span className="highlight">Same creator!</span>{" "}
-                      {creator1.name}
-                    </>
-                  ) : (
-                    <>
-                      {creator1.name} vs {creator2.name}
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="metricCard">
-              <div className="metricLabel">📊 Popularity Comparison</div>
-              <div className="metricValue">
-                {series1.popularity && series2.popularity ? (
-                  series1.popularity > series2.popularity ? (
-                    <>
-                      <span className="highlight">{series1.name}</span> is more
-                      popular by{" "}
-                      {(
-                        (series1.popularity / series2.popularity - 1) *
-                        100
-                      ).toFixed(0)}
-                      %
-                    </>
-                  ) : series2.popularity > series1.popularity ? (
-                    <>
-                      <span className="highlight">{series2.name}</span> is more
-                      popular by{" "}
-                      {(
-                        (series2.popularity / series1.popularity - 1) *
-                        100
-                      ).toFixed(0)}
-                      %
-                    </>
-                  ) : (
-                    "Both equally popular"
-                  )
-                ) : (
-                  "Popularity data not available"
-                )}
-              </div>
-            </div>
-
-            {series1.networks?.length > 0 && series2.networks?.length > 0 && (
-              <div className="metricCard">
-                <div className="metricLabel">📺 Networks</div>
-                <div className="metricValue">
-                  {series1.networks.some((n1) =>
-                    series2.networks.some((n2) => n2.id === n1.id),
-                  )
-                    ? `Shared: ${series1.networks
-                        .filter((n1) =>
-                          series2.networks.some((n2) => n2.id === n1.id),
-                        )
-                        .map((n) => n.name)
-                        .join(", ")}`
-                    : "Different networks"}
-                </div>
-              </div>
-            )}
-
-            <div className="metricCard">
-              <div className="metricLabel">📺 Seasons Difference</div>
-              <div className="metricValue">
-                {series1.number_of_seasons && series2.number_of_seasons ? (
-                  series1.number_of_seasons > series2.number_of_seasons ? (
-                    <>
-                      <span className="highlight">{series1.name}</span> has{" "}
-                      {series1.number_of_seasons - series2.number_of_seasons}{" "}
-                      more season
-                      {series1.number_of_seasons - series2.number_of_seasons !==
-                      1
-                        ? "s"
-                        : ""}
-                    </>
-                  ) : series2.number_of_seasons > series1.number_of_seasons ? (
-                    <>
-                      <span className="highlight">{series2.name}</span> has{" "}
-                      {series2.number_of_seasons - series1.number_of_seasons}{" "}
-                      more season
-                      {series2.number_of_seasons - series1.number_of_seasons !==
-                      1
-                        ? "s"
-                        : ""}
-                    </>
-                  ) : (
-                    "Both have the same number of seasons"
-                  )
-                ) : (
-                  "Season data not available"
-                )}
-              </div>
-            </div>
-
-            <div className="metricCard">
-              <div className="metricLabel">🎬 Episodes Difference</div>
-              <div className="metricValue">
-                {series1.number_of_episodes && series2.number_of_episodes ? (
-                  series1.number_of_episodes > series2.number_of_episodes ? (
-                    <>
-                      <span className="highlight">{series1.name}</span> has{" "}
-                      {series1.number_of_episodes - series2.number_of_episodes}{" "}
-                      more episode
-                      {series1.number_of_episodes -
-                        series2.number_of_episodes !==
-                      1
-                        ? "s"
-                        : ""}
-                    </>
-                  ) : series2.number_of_episodes >
-                    series1.number_of_episodes ? (
-                    <>
-                      <span className="highlight">{series2.name}</span> has{" "}
-                      {series2.number_of_episodes - series1.number_of_episodes}{" "}
-                      more episode
-                      {series2.number_of_episodes -
-                        series1.number_of_episodes !==
-                      1
-                        ? "s"
-                        : ""}
-                    </>
-                  ) : (
-                    "Both have the same number of episodes"
-                  )
-                ) : (
-                  "Episode data not available"
-                )}
-              </div>
-            </div>
-
-            <div className="metricCard">
-              <div className="metricLabel">📅 Series Status</div>
-              <div className="metricValue">
-                {series1.status && series2.status ? (
-                  series1.status === series2.status ? (
-                    <>Both series are {series1.status.toLowerCase()}</>
-                  ) : (
-                    <>
-                      {series1.name}: {series1.status} | {series2.name}:{" "}
-                      {series2.status}
-                    </>
-                  )
-                ) : (
-                  "Status data not available"
-                )}
-              </div>
-            </div>
-          </div>
         </div>
+
+        <TrailerFaceOff item1={series1} item2={series2} />
+
+        <OverlapRecommendations item1={series1} item2={series2} mediaType="tv" />
+
+        {modalSlot && (
+          <ComparisonSelector
+            mode="modal"
+            mediaType="tv"
+            excludeId={modalSlot === 1 ? id2 : id1}
+            onSelectSlot2={handleModalSelect}
+            onCloseModal={() => setModalSlot(null)}
+          />
+        )}
       </div>
     </ContentWrapper>
   );
