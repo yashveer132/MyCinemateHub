@@ -519,7 +519,7 @@ const generateUserInsights = async (summary) => {
     ],
   });
 
-  const prompt = `You are a movie and TV taste analyst. Using ONLY the structured user data below, produce concise, accurate taste insights in second person ("you"). Do not invent titles or facts.
+  const prompt = `You are a sharp, perceptive film & TV taste analyst writing directly to the user ("you"). Using ONLY the structured user data below, craft a genuinely personal taste profile. Do NOT invent titles, people, or facts.
 
 INPUT:
 ${JSON.stringify({
@@ -527,10 +527,17 @@ ${JSON.stringify({
     mediaSplit: summary.mediaSplit,
     averageRating: summary.averageRating,
     topGenres: summary.topGenresByName,
+    topEras: summary.topEras,
     favorites: summary.favoritesSample,
     watched: summary.watchedSample,
     watchLater: summary.watchLaterSample,
   })}
+
+Guidelines for "summary" (2-3 crisp sentences):
+- Reference 2-3 specific titles from their favorites or watched list to anchor the insight in their actual taste.
+- Identify concrete patterns: recurring themes, tone, preferred eras/decades, or any contrast between their favorites and watchLater queue.
+- Only mention disliking/rejecting a title if "userRating" is explicitly <= 2; never treat a low or missing "tmdbRating" as the user's personal opinion.
+- Avoid generic filler phrases like "You have a strong cinematic focus", "leaning heavily into", or just repeating genre/rating stats verbatim.
 
 Return valid JSON matching this schema:
 {
@@ -542,9 +549,7 @@ Return valid JSON matching this schema:
     "rewatchTendency": "low" | "medium" | "high"
   },
   "topGenres": string[],
-  "suggestedKeywords": string[],
-  "creatorLeanings": { "directors": string[], "actors": string[] },
-  "diversity": { "genreSpread": "narrow" | "mixed" | "broad", "risk": "safe" | "experimental" }
+  "creatorLeanings": { "directors": string[], "actors": string[] }
 }`;
 
   try {
@@ -562,11 +567,7 @@ Return valid JSON matching this schema:
         rewatchTendency: "medium",
       },
       topGenres: Array.isArray(parsed.topGenres) ? parsed.topGenres : [],
-      suggestedKeywords: Array.isArray(parsed.suggestedKeywords)
-        ? parsed.suggestedKeywords
-        : [],
       creatorLeanings: parsed.creatorLeanings || { directors: [], actors: [] },
-      diversity: parsed.diversity || { genreSpread: "mixed", risk: "safe" },
     };
 
     return insights;

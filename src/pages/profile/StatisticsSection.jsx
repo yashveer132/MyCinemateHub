@@ -127,59 +127,126 @@ const COLORS = [
   "#87ceeb",
 ];
 
+const RUNTIME_CACHE_KEY = "cinemate_runtime_cache_v1";
+
+const readRuntimeCache = () => {
+  try {
+    const raw = localStorage.getItem(RUNTIME_CACHE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeRuntimeCache = (cache) => {
+  try {
+    localStorage.setItem(RUNTIME_CACHE_KEY, JSON.stringify(cache));
+  } catch { }
+};
+
 const StatisticsSection = ({ favorites, watched }) => {
-  const [showCharts, setShowCharts] = useState(false);
+  const [showMoreCharts, setShowMoreCharts] = useState(false);
   const allItems = useMemo(() => [...watched], [watched]);
 
-  const [runtimeData, setRuntimeData] = useState({});
+  const [runtimeData, setRuntimeData] = useState(() => readRuntimeCache());
   const [runtimeLoading, setRuntimeLoading] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchRuntimeData = async () => {
       if (allItems.length === 0) return;
 
-      setRuntimeLoading(true);
-      const runtimeMap = {};
+      const cache = readRuntimeCache();
+      const updated = { ...cache };
+      const missing = [];
 
       for (const item of allItems) {
-        try {
-          const endpoint =
-            item.media_type === "tv" ? `/tv/${item.id}` : `/movie/${item.id}`;
-          const data = await fetchDataFromApi(endpoint);
-
-          if (data) {
-            if (item.media_type === "tv" && data.episode_run_time?.length > 0) {
-              const avgEpisodeRuntime =
-                data.episode_run_time.reduce((a, b) => a + b, 0) /
-                data.episode_run_time.length;
-              runtimeMap[item.id] = {
-                runtime: Math.round(avgEpisodeRuntime),
-                type: "tv",
-                isEstimated: true,
-                source: "average_episode",
-              };
-            } else if (data.runtime) {
-              runtimeMap[item.id] = {
-                runtime: data.runtime,
-                type: "movie",
-                isEstimated: false,
-                source: "exact",
-              };
-            }
+        const key = `${item.media_type || "movie"}_${item.id}`;
+        if (updated[key] || updated[item.id]) {
+          if (!updated[item.id] && updated[key]) {
+            updated[item.id] = updated[key];
           }
-        } catch (error) {
-          console.warn(
-            `Failed to fetch runtime for ${item.title || item.name}:`,
-            error,
-          );
+          continue;
+        }
+        if (item.runtime > 0) {
+          const entry = {
+            runtime: item.runtime,
+            type: "movie",
+            isEstimated: false,
+            source: "inline",
+          };
+          updated[key] = entry;
+          updated[item.id] = entry;
+        } else {
+          missing.push(item);
         }
       }
 
-      setRuntimeData(runtimeMap);
-      setRuntimeLoading(false);
+      if (missing.length === 0) {
+        if (!cancelled) setRuntimeData(updated);
+        return;
+      }
+
+      if (!cancelled) setRuntimeLoading(true);
+
+      const CHUNK_SIZE = 6;
+      for (let i = 0; i < missing.length; i += CHUNK_SIZE) {
+        if (cancelled) break;
+        const chunk = missing.slice(i, i + CHUNK_SIZE);
+        await Promise.all(
+          chunk.map(async (item) => {
+            try {
+              const endpoint =
+                item.media_type === "tv" ? `/tv/${item.id}` : `/movie/${item.id}`;
+              const data = await fetchDataFromApi(endpoint);
+              const key = `${item.media_type || "movie"}_${item.id}`;
+
+              if (data) {
+                if (item.media_type === "tv" && data.episode_run_time?.length > 0) {
+                  const avgEpisodeRuntime =
+                    data.episode_run_time.reduce((a, b) => a + b, 0) /
+                    data.episode_run_time.length;
+                  const entry = {
+                    runtime: Math.round(avgEpisodeRuntime),
+                    type: "tv",
+                    isEstimated: true,
+                    source: "average_episode",
+                  };
+                  updated[key] = entry;
+                  updated[item.id] = entry;
+                } else if (data.runtime) {
+                  const entry = {
+                    runtime: data.runtime,
+                    type: "movie",
+                    isEstimated: false,
+                    source: "exact",
+                  };
+                  updated[key] = entry;
+                  updated[item.id] = entry;
+                }
+              }
+            } catch (error) {
+              console.warn(
+                `Failed to fetch runtime for ${item.title || item.name}:`,
+                error,
+              );
+            }
+          }),
+        );
+      }
+
+      writeRuntimeCache(updated);
+      if (!cancelled) {
+        setRuntimeData(updated);
+        setRuntimeLoading(false);
+      }
     };
 
     fetchRuntimeData();
+    return () => {
+      cancelled = true;
+    };
   }, [allItems]);
 
   const truncateText = (text, maxLength = 20) => {
@@ -221,11 +288,11 @@ const StatisticsSection = ({ favorites, watched }) => {
     const avgUserRating =
       itemsWithReviews.length > 0
         ? (
-            itemsWithReviews.reduce(
-              (sum, item) => sum + item.review.rating,
-              0,
-            ) / itemsWithReviews.length
-          ).toFixed(1)
+          itemsWithReviews.reduce(
+            (sum, item) => sum + item.review.rating,
+            0,
+          ) / itemsWithReviews.length
+        ).toFixed(1)
         : 0;
 
     const ratingDistribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -263,9 +330,9 @@ const StatisticsSection = ({ favorites, watched }) => {
     const avgRating =
       ratedItems.length > 0
         ? (
-            ratedItems.reduce((sum, item) => sum + item.vote_average, 0) /
-            ratedItems.length
-          ).toFixed(1)
+          ratedItems.reduce((sum, item) => sum + item.vote_average, 0) /
+          ratedItems.length
+        ).toFixed(1)
         : "N/A";
 
     const yearCount = {};
@@ -441,10 +508,10 @@ const StatisticsSection = ({ favorites, watched }) => {
     const topRated =
       ratedItems.length > 0
         ? ratedItems.reduce(
-            (max, item) =>
-              (item.vote_average || 0) > (max.vote_average || 0) ? item : max,
-            ratedItems[0],
-          )
+          (max, item) =>
+            (item.vote_average || 0) > (max.vote_average || 0) ? item : max,
+          ratedItems[0],
+        )
         : null;
 
     const totalWatchTime = allItems.reduce((total, item) => {
@@ -515,13 +582,9 @@ const StatisticsSection = ({ favorites, watched }) => {
   return (
     <div className="statisticsSection">
       <ContentWrapper>
-        <div className="sectionHeading">Statistics</div>
-        <div className="statsGrid">
-          <div className="statCard">
-            <div className="statValue">{stats.totalItems}</div>
-            <div className="statLabel">Total Items</div>
-          </div>
-          <div className="statCard">
+        <div className="sectionHeading">Viewing Analytics</div>
+        <div className="statsHighlightGrid">
+          <div className="statCard highlightCard">
             <div className="statValue">
               {stats.runtimeLoading ? (
                 <span className="loading">Loading...</span>
@@ -538,107 +601,57 @@ const StatisticsSection = ({ favorites, watched }) => {
               )}
             </div>
           </div>
-          <div className="statCard">
+          <div className="statCard highlightCard">
             <div className="statValue">{stats.avgRating}</div>
-            <div className="statLabel">Avg Rating</div>
-          </div>
-          <div className="statCard">
-            <div className="statValue">{stats.watchedThisWeek}</div>
-            <div className="statLabel">Watched This Week</div>
-          </div>
-          <div className="statCard">
-            <div className="statValue">{stats.watchedThisMonth}</div>
-            <div className="statLabel">Watched This Month</div>
-          </div>
-          <div className="statCard">
-            <div
-              className={`statValue ${
-                isLongText(stats.mostPopular?.title || stats.mostPopular?.name)
-                  ? "longText"
-                  : ""
-              }`}
-              title={
-                stats.mostPopular?.title || stats.mostPopular?.name || "N/A"
-              }
-            >
-              {truncateText(
-                stats.mostPopular?.title || stats.mostPopular?.name || "N/A",
-              )}
+            <div className="statLabel">
+              Avg TMDB Rating
+              {stats.totalReviews > 0 && ` · Yours: ${stats.avgUserRating} ★`}
             </div>
-            <div className="statLabel">Most Popular</div>
           </div>
-          <div className="statCard">
-            <div
-              className={`statValue ${
-                isLongText(stats.topRated?.title || stats.topRated?.name)
-                  ? "longText"
-                  : ""
-              }`}
-              title={stats.topRated?.title || stats.topRated?.name || "N/A"}
-            >
-              {truncateText(
-                stats.topRated?.title || stats.topRated?.name || "N/A",
-              )}
-            </div>
-            <div className="statLabel">Top Rated</div>
-          </div>
-          <div className="statCard">
-            <div
-              className={`statValue ${
-                isLongText(
-                  stats.oldestWatched?.title || stats.oldestWatched?.name,
-                )
-                  ? "longText"
-                  : ""
-              }`}
-              title={
-                stats.oldestWatched?.title || stats.oldestWatched?.name || "N/A"
-              }
-            >
-              {truncateText(
-                stats.oldestWatched?.title ||
-                  stats.oldestWatched?.name ||
-                  "N/A",
-              )}
-            </div>
-            <div className="statLabel">First Watched</div>
-          </div>
-          <div className="statCard">
-            <div
-              className={`statValue ${
-                isLongText(
-                  stats.latestReleased?.title || stats.latestReleased?.name,
-                )
-                  ? "longText"
-                  : ""
-              }`}
-              title={
-                stats.latestReleased?.title ||
-                stats.latestReleased?.name ||
-                "N/A"
-              }
-            >
-              {truncateText(
-                stats.latestReleased?.title ||
-                  stats.latestReleased?.name ||
-                  "N/A",
-              )}
-            </div>
-            <div className="statLabel">Latest Release</div>
-          </div>
-          <div className="statCard">
-            <div className="statValue">{stats.avgDaysBetweenWatches}</div>
-            <div className="statLabel">Avg Days Between Watches</div>
-          </div>
-          <div className="statCard">
+          <div className="statCard highlightCard">
             <div className="statValue">
               {stats.mostWatchedGenre ? stats.mostWatchedGenre[0] : "N/A"}
             </div>
-            <div className="statLabel">Most Watched Genre</div>
+            <div className="statLabel">
+              Top Genre · {stats.totalItems} Watched
+            </div>
           </div>
-          <div className="statCard">
-            <div className="statValue">{stats.currentStreak}</div>
-            <div className="statLabel">Current Streak (Days)</div>
+          <div className="statCard highlightCard">
+            <div className="statValue">{stats.currentStreak}d</div>
+            <div className="statLabel">
+              Watch Streak · {stats.watchedThisMonth} this month
+            </div>
+          </div>
+        </div>
+
+        <div className="milestonesRow">
+          <div className="milestoneChip">
+            <span className="milestoneLabel">This Week</span>
+            <span className="milestoneValue">{stats.watchedThisWeek}</span>
+          </div>
+          <div className="milestoneChip" title={stats.topRated?.title || stats.topRated?.name || "N/A"}>
+            <span className="milestoneLabel">Top Rated</span>
+            <span className="milestoneValue">
+              {truncateText(stats.topRated?.title || stats.topRated?.name || "N/A", 18)}
+            </span>
+          </div>
+          <div className="milestoneChip" title={stats.mostPopular?.title || stats.mostPopular?.name || "N/A"}>
+            <span className="milestoneLabel">Most Popular</span>
+            <span className="milestoneValue">
+              {truncateText(stats.mostPopular?.title || stats.mostPopular?.name || "N/A", 18)}
+            </span>
+          </div>
+          <div className="milestoneChip" title={stats.oldestWatched?.title || stats.oldestWatched?.name || "N/A"}>
+            <span className="milestoneLabel">First Watched</span>
+            <span className="milestoneValue">
+              {truncateText(stats.oldestWatched?.title || stats.oldestWatched?.name || "N/A", 18)}
+            </span>
+          </div>
+          <div className="milestoneChip" title={stats.latestReleased?.title || stats.latestReleased?.name || "N/A"}>
+            <span className="milestoneLabel">Latest Release</span>
+            <span className="milestoneValue">
+              {truncateText(stats.latestReleased?.title || stats.latestReleased?.name || "N/A", 18)}
+            </span>
           </div>
         </div>
 
@@ -670,129 +683,115 @@ const StatisticsSection = ({ favorites, watched }) => {
           </>
         )}
 
-        <div className="toggleChartsWrapper">
-          <button
-            type="button"
-            className="toggleChartsBtn"
-            onClick={() => setShowCharts(!showCharts)}
-          >
-            {showCharts ? "Hide Detailed Charts ▲" : "Show Detailed Charts ▼"}
-          </button>
+        <div className="chartsGrid">
+          {stats.genreData.length > 0 && (
+            <div className="chartCard">
+              <h3>Genre Distribution</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                  <Pie
+                    data={stats.genreData}
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={78}
+                    fill="#8884d8"
+                    dataKey="value"
+                    label={({ name, percent }) =>
+                      `${name} ${(percent * 100).toFixed(0)}%`
+                    }
+                  >
+                    {stats.genreData.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={COLORS[index % COLORS.length]}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {stats.monthData.length > 0 && (
+            <div className="chartCard">
+              <h3>Monthly Watching Activity</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={stats.monthData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar dataKey="count" fill="#82ca9d" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {stats.totalReviews > 0 && stats.ratingDistData.length > 0 && (
+            <div className="chartCard">
+              <h3>Your Rating Distribution</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={stats.ratingDistData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="rating" />
+                  <YAxis />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar dataKey="count" fill="#FFD700" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {showMoreCharts && stats.yearWatchData.length > 0 && (
+            <div className="chartCard">
+              <h3>Yearly Watching Activity</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={stats.yearWatchData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="year" />
+                  <YAxis />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar dataKey="count" fill="#ffc658" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {showMoreCharts && stats.watchTimeGenreData.length > 0 && (
+            <div className="chartCard">
+              <h3>Watch Time by Genre</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={stats.watchTimeGenreData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" />
+                  <YAxis
+                    label={{
+                      value: "Minutes",
+                      angle: -90,
+                      position: "insideLeft",
+                    }}
+                  />
+                  <Tooltip content={<WatchTimeTooltip />} />
+                  <Bar dataKey="value" fill="#ff7c7c" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
 
-        {showCharts && (
-          <div className="chartsGrid">
-            {stats.genreData.length > 0 && (
-              <div className="chartCard">
-                <h3>Genre Distribution</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={stats.genreData}
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                      label={({ name, percent }) =>
-                        `${name} ${(percent * 100).toFixed(0)}%`
-                      }
-                    >
-                      {stats.genreData.map((entry, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill={COLORS[index % COLORS.length]}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<CustomTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            {stats.yearData.length > 0 && (
-              <div className="chartCard">
-                <h3>Release Year Distribution</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={stats.yearData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="year" />
-                    <YAxis />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Bar dataKey="count" fill="#8884d8" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            {stats.monthData.length > 0 && (
-              <div className="chartCard">
-                <h3>Monthly Watching Activity</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={stats.monthData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="month" />
-                    <YAxis />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Bar dataKey="count" fill="#82ca9d" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            {stats.totalReviews > 0 && stats.ratingDistData.length > 0 && (
-              <div className="chartCard">
-                <h3>Your Rating Distribution</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={stats.ratingDistData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="rating" />
-                    <YAxis />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Bar dataKey="count" fill="#FFD700" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            {stats.yearWatchData.length > 0 && (
-              <div className="chartCard">
-                <h3>Yearly Watching Activity</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={stats.yearWatchData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="year" />
-                    <YAxis />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Bar dataKey="count" fill="#ffc658" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            {stats.watchTimeGenreData.length > 0 && (
-              <div className="chartCard">
-                <h3>Watch Time by Genre</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={stats.watchTimeGenreData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis
-                      label={{
-                        value: "Minutes",
-                        angle: -90,
-                        position: "insideLeft",
-                      }}
-                    />
-                    <Tooltip content={<WatchTimeTooltip />} />
-                    <Bar dataKey="value" fill="#ff7c7c" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-        )}
+        {(stats.watchTimeGenreData.length > 0 ||
+          stats.yearWatchData.length > 0) && (
+            <div className="toggleChartsWrapper">
+              <button
+                type="button"
+                className="toggleChartsBtn"
+                onClick={() => setShowMoreCharts(!showMoreCharts)}
+              >
+                {showMoreCharts ? "Show Fewer Charts ▲" : "More Charts ▼"}
+              </button>
+            </div>
+          )}
       </ContentWrapper>
     </div>
   );

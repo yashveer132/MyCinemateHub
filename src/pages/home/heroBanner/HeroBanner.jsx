@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { FaFilm, FaTv, FaChevronRight } from "react-icons/fa";
 import "./style.scss";
 import useFetch from "../../../hooks/useFetch";
 import Img from "../../../components/lazyLoadImage/Img";
@@ -8,6 +9,7 @@ import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 
 const HeroBanner = () => {
   const [background, setBackground] = useState("");
+  const [currentItem, setCurrentItem] = useState(null);
   const [query, setQuery] = useState("");
 
   const recentIndicesRef = useRef([]);
@@ -65,6 +67,7 @@ const HeroBanner = () => {
       const item = combinedData.results[randomIndex];
       const bg = item?.backdrop_path;
       setBackground(bg ? url.backdrop + bg : "");
+      setCurrentItem(item || null);
 
       recentIndicesRef.current.push(randomIndex);
       if (recentIndicesRef.current.length > 30) {
@@ -93,6 +96,21 @@ const HeroBanner = () => {
     }
   };
 
+  const currentMediaType = currentItem
+    ? currentItem.media_type === "tv" ||
+      (!currentItem.media_type &&
+        (currentItem.first_air_date ||
+          (currentItem.name && !currentItem.title)))
+      ? "tv"
+      : "movie"
+    : "movie";
+  const currentTitle = currentItem?.title || currentItem?.name || "";
+  const currentYear = (
+    currentItem?.release_date ||
+    currentItem?.first_air_date ||
+    ""
+  ).slice(0, 4);
+
   return (
     <div className="heroBanner">
       {!loading && background && (
@@ -102,6 +120,22 @@ const HeroBanner = () => {
       )}
 
       <div className="opacity-layer"></div>
+
+      {!loading && currentItem?.id && currentTitle && (
+        <button
+          type="button"
+          className="bgItemBadge"
+          onClick={() => navigate(`/${currentMediaType}/${currentItem.id}`)}
+          title={`View details for ${currentTitle}`}
+        >
+          <span className="bgItemIcon">
+            {currentMediaType === "tv" ? <FaTv /> : <FaFilm />}
+          </span>
+          <span className="bgItemTitle">{currentTitle}</span>
+          {currentYear && <span className="bgItemYear">({currentYear})</span>}
+          <FaChevronRight className="bgItemArrow" />
+        </button>
+      )}
 
       <ContentWrapper>
         <div className="heroBannerContent">

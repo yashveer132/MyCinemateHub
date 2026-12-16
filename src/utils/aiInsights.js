@@ -1,7 +1,7 @@
 import { generateUserInsights, GENRE_MAP } from "./gemini";
 import { fetchDataFromApi } from "./api";
 
-const CACHE_KEY = "cinemate_ai_insights_cache_v2";
+const CACHE_KEY = "cinemate_ai_insights_cache_v4";
 const inFlightInsights = new Map();
 
 const GENRE_ID_TO_NAME = Object.entries(GENRE_MAP).reduce(
@@ -63,14 +63,36 @@ const summarizeItems = (items = [], max = 8) => {
     .map((m) => {
       const dateStr = m.release_date || m.first_air_date || "";
       const year = dateStr ? dateStr.slice(0, 4) : undefined;
+      const userRating = m.review?.rating;
+      const reviewNote = m.review?.reviewText?.trim()
+        ? m.review.reviewText.trim().slice(0, 80)
+        : undefined;
       return {
         title: m.title || m.name,
         type: inferMediaType(m),
         ...(year ? { year } : {}),
-        ...(m.vote_average ? { rating: Number(m.vote_average.toFixed(1)) } : {}),
+        ...(m.vote_average ? { tmdbRating: Number(m.vote_average.toFixed(1)) } : {}),
+        ...(userRating ? { userRating } : {}),
+        ...(reviewNote ? { reviewNote } : {}),
       };
     })
     .filter((m) => m.title);
+};
+
+const computeEraBreakdown = (items = []) => {
+  const decades = {};
+  items.forEach((item) => {
+    const dateStr = item.release_date || item.first_air_date || "";
+    const year = parseInt(dateStr.slice(0, 4), 10);
+    if (year >= 1920 && year <= 2030) {
+      const decade = `${Math.floor(year / 10) * 10}s`;
+      decades[decade] = (decades[decade] || 0) + 1;
+    }
+  });
+  return Object.entries(decades)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([decade, count]) => ({ decade, count }));
 };
 
 const readCache = () => {
@@ -85,13 +107,13 @@ const readCache = () => {
 const writeCache = (obj) => {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(obj));
-  } catch {}
+  } catch { }
 };
 
 export const clearAIInsightsCache = () => {
   try {
     localStorage.removeItem(CACHE_KEY);
-  } catch {}
+  } catch { }
 };
 
 const buildDiscoverParams = (genreIds = []) => {
@@ -154,8 +176,9 @@ export const computeInsightsInput = (
       ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : null,
     topGenresById: topGenres,
     topGenresByName: topGenres.map((id) => GENRE_ID_TO_NAME[id] || String(id)),
-    favoritesSample: summarizeItems(favorites, 8),
-    watchedSample: summarizeItems(watched, 8),
+    topEras: computeEraBreakdown(uniqueAll),
+    favoritesSample: summarizeItems(favorites, 10),
+    watchedSample: summarizeItems(watched, 10),
     watchLaterSample: summarizeItems(watchLater, 6),
   };
 };

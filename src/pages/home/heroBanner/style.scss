@@ -47,6 +47,78 @@
     bottom: 0;
     left: 0;
   }
+
+  .bgItemBadge {
+    position: absolute;
+    top: 72px;
+    right: 14px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 28px);
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: rgba(4, 21, 45, 0.68);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+
+    @include md {
+      top: 84px;
+      right: 28px;
+      padding: 8px 15px;
+      font-size: 13px;
+      max-width: 360px;
+    }
+
+    .bgItemIcon {
+      display: inline-flex;
+      align-items: center;
+      color: #f89e00;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .bgItemTitle {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .bgItemYear {
+      color: rgba(255, 255, 255, 0.58);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .bgItemArrow {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.65);
+      transition: transform 0.2s ease, color 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    &:hover {
+      background: rgba(4, 21, 45, 0.88);
+      border-color: rgba(218, 47, 104, 0.65);
+      color: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(218, 47, 104, 0.25);
+
+      .bgItemArrow {
+        transform: translateX(3px);
+        color: #da2f68;
+      }
+    }
+  }
   .heroBannerContent {
     display: flex;
     flex-direction: column;

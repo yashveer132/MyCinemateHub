@@ -9,18 +9,20 @@ import {
   FaArrowRight,
   FaRobot,
   FaMagic,
+  FaDownload,
+  FaFilm,
 } from "react-icons/fa";
 
 import "./style.scss";
 import ContentWrapper from "../../components/contentWrapper/ContentWrapper";
-import MovieCard from "../../components/movieCard/MovieCard";
 import Carousel from "../../components/carousel/Carousel";
 import WatchedCarousel from "../../components/watchedCarousel/WatchedCarousel";
 import {
   getAIInsightsWithRecommendations,
-  clearAIInsightsCache,
   getCachedInsights,
+  computeInsightsInput,
 } from "../../utils/aiInsights";
+import { exportUserData } from "../../utils/userPreferences";
 import StatisticsSection from "./StatisticsSection";
 
 const Profile = () => {
@@ -29,23 +31,39 @@ const Profile = () => {
   const { url } = useSelector((state) => state.home);
   const navigate = useNavigate();
 
-  const favoritesRef = useRef(null);
-  const watchLaterRef = useRef(null);
-  const watchedRef = useRef(null);
+  const libraryRef = useRef(null);
   const aiRef = useRef(null);
 
+  const [activeTab, setActiveTab] = useState(() => {
+    if (watched.length > 0) return "watched";
+    if (favorites.length > 0) return "favorites";
+    return "watchLater";
+  });
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
   const [aiData, setAiData] = useState(null);
-  const [showKeywords, setShowKeywords] = useState(false);
 
   const allItems = useMemo(
     () => [...favorites, ...watchLater, ...watched],
     [favorites, watchLater, watched],
   );
 
+  const personaLabel = useMemo(() => {
+    if (aiData?.insights?.tasteProfile?.vibe?.length) {
+      return aiData.insights.tasteProfile.vibe.slice(0, 2).join(" · ");
+    }
+    if (allItems.length === 0) return "New Explorer";
+    const summary = computeInsightsInput(favorites, watchLater, watched);
+    const topGenre = summary.topGenresByName?.[0];
+    const isSeriesFan = summary.mediaSplit.tv > summary.mediaSplit.movie;
+    if (topGenre) {
+      return `${topGenre} ${isSeriesFan ? "Series Fan" : "Enthusiast"}`;
+    }
+    return isSeriesFan ? "Series Binger" : "Film Enthusiast";
+  }, [aiData, allItems.length, favorites, watchLater, watched]);
+
   React.useEffect(() => {
-    const cached = getCachedInsights(favorites, watchLater, watched, "movie");
+    const cached = getCachedInsights(favorites, watchLater, watched, "auto");
     if (cached) {
       setAiData(cached);
     }
@@ -53,12 +71,17 @@ const Profile = () => {
 
   const scrollToSection = (ref) => {
     if (ref.current) {
-      const offsetTop = ref.current.offsetTop - 100;
+      const offsetTop = ref.current.offsetTop - 90;
       window.scrollTo({
         top: offsetTop,
         behavior: "smooth",
       });
     }
+  };
+
+  const handleStatClick = (tabKey) => {
+    setActiveTab(tabKey);
+    scrollToSection(libraryRef);
   };
 
   const generateInsights = async () => {
@@ -76,7 +99,7 @@ const Profile = () => {
         favorites,
         watchLater,
         watched,
-        { mediaType: "movie" },
+        { mediaType: "auto" },
       );
       if (!res) throw new Error("Failed to generate insights");
       setAiData(res);
@@ -88,7 +111,7 @@ const Profile = () => {
     }
   };
 
-  const EmptyState = ({ icon, title, description, sectionType }) => {
+  const EmptyState = ({ icon, title, description }) => {
     return (
       <div className="emptyState">
         <div className="emptyIcon">{icon}</div>
@@ -114,42 +137,50 @@ const Profile = () => {
     );
   };
 
-  const ProfileSection = ({
-    title,
-    data,
-    icon,
-    emptyStateConfig,
-    showWatchedDate,
-    isWatchedSection,
-  }) => {
-    return (
-      <div className="carouselSection">
-        <ContentWrapper>
-          <div className="sectionHeader">
-            <div className="sectionTitleWrapper">
-              <div className="sectionIcon">{icon}</div>
-              <span className="carouselTitle">{title}</span>
-              <span className="sectionCount">({data.length})</span>
-            </div>
-          </div>
+  const libraryTabs = [
+    {
+      key: "watched",
+      label: "Watched",
+      icon: <FaCheck />,
+      data: watched,
+      isWatched: true,
+      empty: {
+        icon: <FaCheck />,
+        title: "No Watched Items",
+        description:
+          "Keep track of what you've watched by marking items as complete. Build your viewing history and discover patterns in your taste!",
+      },
+    },
+    {
+      key: "favorites",
+      label: "My Favorites",
+      icon: <FaHeart />,
+      data: favorites,
+      isWatched: false,
+      empty: {
+        icon: <FaHeart />,
+        title: "No Favorites Yet",
+        description:
+          "Start building your collection by adding movies and TV shows to your favorites. Click the heart icon on any movie card to get started!",
+      },
+    },
+    {
+      key: "watchLater",
+      label: "Watch Later",
+      icon: <FaBookmark />,
+      data: watchLater,
+      isWatched: false,
+      empty: {
+        icon: <FaBookmark />,
+        title: "Watch Later List is Empty",
+        description:
+          "Save movies and TV shows you want to watch later. Never forget about that interesting title you discovered!",
+      },
+    },
+  ];
 
-          {data.length > 0 ? (
-            isWatchedSection ? (
-              <WatchedCarousel data={data} loading={false} url={url} />
-            ) : (
-              <Carousel
-                data={data}
-                loading={false}
-                showWatchedDate={showWatchedDate}
-              />
-            )
-          ) : (
-            <EmptyState {...emptyStateConfig} />
-          )}
-        </ContentWrapper>
-      </div>
-    );
-  };
+  const currentTab =
+    libraryTabs.find((t) => t.key === activeTab) || libraryTabs[0];
 
   return (
     <div className="profilePage">
@@ -160,29 +191,48 @@ const Profile = () => {
               <FaUser />
             </div>
             <div className="profileDetails">
-              <h1 className="profileTitle">My Profile</h1>
-              <p className="profileSubtitle">Manage your movies and TV shows</p>
+              <div className="profileTitleRow">
+                <h1 className="profileTitle">My Profile</h1>
+                <span className="personaPill">
+                  <FaFilm /> {personaLabel}
+                </span>
+              </div>
+              <p className="profileSubtitle">
+                Your personal cinema vault, taste DNA & viewing analytics
+              </p>
+              {allItems.length > 0 && (
+                <button
+                  type="button"
+                  className="exportBtn"
+                  onClick={() =>
+                    exportUserData({ favorites, watchLater, watched })
+                  }
+                  title="Download your profile lists and stats as JSON"
+                >
+                  <FaDownload /> Export Backup
+                </button>
+              )}
             </div>
           </div>
 
           <div className="profileStats">
             <div
-              className="statItem"
-              onClick={() => scrollToSection(watchedRef)}
+              className={`statItem ${activeTab === "watched" ? "activeStat" : ""}`}
+              onClick={() => handleStatClick("watched")}
             >
               <span className="statNumber">{watched.length}</span>
               <span className="statLabel">Watched</span>
             </div>
             <div
-              className="statItem"
-              onClick={() => scrollToSection(favoritesRef)}
+              className={`statItem ${activeTab === "favorites" ? "activeStat" : ""}`}
+              onClick={() => handleStatClick("favorites")}
             >
               <span className="statNumber">{favorites.length}</span>
               <span className="statLabel">Favorites</span>
             </div>
             <div
-              className="statItem"
-              onClick={() => scrollToSection(watchLaterRef)}
+              className={`statItem ${activeTab === "watchLater" ? "activeStat" : ""}`}
+              onClick={() => handleStatClick("watchLater")}
             >
               <span className="statNumber">{watchLater.length}</span>
               <span className="statLabel">Watch Later</span>
@@ -191,7 +241,42 @@ const Profile = () => {
         </div>
       </ContentWrapper>
 
-      <StatisticsSection favorites={favorites} watched={watched} />
+      <div ref={libraryRef} className="carouselSection librarySection">
+        <ContentWrapper>
+          <div className="libraryTabsBar">
+            {libraryTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                className={`libraryTab ${activeTab === tab.key ? "active" : ""}`}
+                onClick={() => setActiveTab(tab.key)}
+              >
+                <span className="tabIcon">{tab.icon}</span>
+                <span>{tab.label}</span>
+                <span className="tabCount">{tab.data.length}</span>
+              </button>
+            ))}
+          </div>
+
+          {currentTab.data.length > 0 ? (
+            currentTab.isWatched ? (
+              <WatchedCarousel
+                data={currentTab.data}
+                loading={false}
+                url={url}
+              />
+            ) : (
+              <Carousel
+                data={currentTab.data}
+                loading={false}
+                showWatchedDate={false}
+              />
+            )
+          ) : (
+            <EmptyState {...currentTab.empty} />
+          )}
+        </ContentWrapper>
+      </div>
 
       <div ref={aiRef} className="profileSection aiInsightsSection">
         <ContentWrapper>
@@ -210,7 +295,7 @@ const Profile = () => {
               className="generateBtn"
               disabled={aiLoading}
               onClick={generateInsights}
-              title={"Generate AI insights"}
+              title="Generate AI insights"
             >
               {aiLoading ? (
                 <>
@@ -218,20 +303,11 @@ const Profile = () => {
                 </>
               ) : (
                 <>
-                  <FaMagic /> Generate AI Insights
+                  <FaMagic />{" "}
+                  {aiData ? "Refresh AI Insights" : "Generate AI Insights"}
                 </>
               )}
             </button>
-            {aiData && !aiLoading && (
-              <label className="toggleKeywords">
-                <input
-                  type="checkbox"
-                  checked={showKeywords}
-                  onChange={(e) => setShowKeywords(e.target.checked)}
-                />
-                Show discovery keywords
-              </label>
-            )}
             {aiError && <div className="aiError">{aiError}</div>}
           </div>
 
@@ -240,8 +316,8 @@ const Profile = () => {
               <div className="aiBrainIcon">🤖</div>
               <h3>Analyzing your watch history...</h3>
               <p>
-                Gemini is scanning your favorites and watched movies to
-                synthesize your taste profile.
+                Gemini is scanning your favorites, watched titles, and ratings
+                to synthesize your taste profile.
               </p>
               <div className="pulseLoader">
                 <div className="double-bounce1"></div>
@@ -277,77 +353,39 @@ const Profile = () => {
                 )}
               </div>
 
-              {(aiData.insights.creatorLeanings?.directors?.length ||
-                aiData.insights.creatorLeanings?.actors?.length) && (
-                <div className="creatorLeanings">
-                  {aiData.insights.creatorLeanings?.directors?.length > 0 && (
-                    <div className="creatorGroup">
-                      <div className="creatorLabel">
-                        Directors you lean toward:
+              {(aiData.insights.creatorLeanings?.directors?.length > 0 ||
+                aiData.insights.creatorLeanings?.actors?.length > 0) && (
+                  <div className="creatorLeanings">
+                    {aiData.insights.creatorLeanings?.directors?.length > 0 && (
+                      <div className="creatorGroup">
+                        <div className="creatorLabel">
+                          Directors you lean toward:
+                        </div>
+                        <div className="creatorChips">
+                          {aiData.insights.creatorLeanings.directors
+                            .slice(0, 6)
+                            .map((d) => (
+                              <span className="chip" key={d}>
+                                {d}
+                              </span>
+                            ))}
+                        </div>
                       </div>
-                      <div className="creatorChips">
-                        {aiData.insights.creatorLeanings.directors
-                          .slice(0, 6)
-                          .map((d) => (
-                            <span className="chip" key={d}>
-                              {d}
-                            </span>
-                          ))}
+                    )}
+                    {aiData.insights.creatorLeanings?.actors?.length > 0 && (
+                      <div className="creatorGroup">
+                        <div className="creatorLabel">Actors you favor:</div>
+                        <div className="creatorChips">
+                          {aiData.insights.creatorLeanings.actors
+                            .slice(0, 6)
+                            .map((a) => (
+                              <span className="chip" key={a}>
+                                {a}
+                              </span>
+                            ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {aiData.insights.creatorLeanings?.actors?.length > 0 && (
-                    <div className="creatorGroup">
-                      <div className="creatorLabel">Actors you favor:</div>
-                      <div className="creatorChips">
-                        {aiData.insights.creatorLeanings.actors
-                          .slice(0, 6)
-                          .map((a) => (
-                            <span className="chip" key={a}>
-                              {a}
-                            </span>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {aiData.insights.diversity && (
-                <div className="diversity">
-                  <div className="diversityBox">
-                    <div className="diversityLabel">Variety</div>
-                    <div className="diversityValue">
-                      {aiData.insights.diversity.genreSpread}
-                    </div>
-                  </div>
-                  <div className="diversityBox">
-                    <div className="diversityLabel">
-                      Risk appetite
-                      <span
-                        className="info"
-                        title="How often you explore outside your core tastes (safe → experimental)"
-                      >
-                        {" "}
-                        ⓘ
-                      </span>
-                    </div>
-                    <div className="diversityValue">
-                      {aiData.insights.diversity.risk}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {showKeywords &&
-                (aiData.insights.suggestedKeywords || []).length > 0 && (
-                  <div className="keywords">
-                    <span className="label">Discovery keywords:</span>
-                    {aiData.insights.suggestedKeywords.map((k) => (
-                      <span key={k} className="chip">
-                        {k}
-                      </span>
-                    ))}
+                    )}
                   </div>
                 )}
 
@@ -376,49 +414,7 @@ const Profile = () => {
         </ContentWrapper>
       </div>
 
-      <div ref={watchedRef}>
-        <ProfileSection
-          title="Watched"
-          data={watched}
-          icon={<FaCheck />}
-          showWatchedDate={true}
-          isWatchedSection={true}
-          emptyStateConfig={{
-            icon: <FaCheck />,
-            title: "No Watched Items",
-            description:
-              "Keep track of what you've watched by marking items as complete. Build your viewing history and discover patterns in your taste!",
-          }}
-        />
-      </div>
-
-      <div ref={favoritesRef}>
-        <ProfileSection
-          title="My Favorites"
-          data={favorites}
-          icon={<FaHeart />}
-          emptyStateConfig={{
-            icon: <FaHeart />,
-            title: "No Favorites Yet",
-            description:
-              "Start building your collection by adding movies and TV shows to your favorites. Click the heart icon on any movie card to get started!",
-          }}
-        />
-      </div>
-
-      <div ref={watchLaterRef}>
-        <ProfileSection
-          title="Watch Later"
-          data={watchLater}
-          icon={<FaBookmark />}
-          emptyStateConfig={{
-            icon: <FaBookmark />,
-            title: "Watch Later List is Empty",
-            description:
-              "Save movies and TV shows you want to watch later. Never forget about that interesting title you discovered!",
-          }}
-        />
-      </div>
+      <StatisticsSection favorites={favorites} watched={watched} />
     </div>
   );
 };
