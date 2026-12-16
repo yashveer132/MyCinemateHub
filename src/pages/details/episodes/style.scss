@@ -35,6 +35,47 @@
     }
   }
 
+  .episodesPagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+
+    .epPageBtn {
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover:not(:disabled):not(.active) {
+        border-color: var(--pink);
+      }
+
+      &.active {
+        background: var(--pink);
+        border-color: var(--pink);
+      }
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+    }
+
+    .epPageInfo {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.65);
+      margin-left: 6px;
+    }
+  }
+
   .episodesList {
     display: flex;
     flex-direction: column;
@@ -50,7 +91,26 @@
       transition: all 0.3s ease;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
       border: 1px solid rgba(255, 255, 255, 0.05);
-      cursor: pointer;
+      cursor: default;
+
+      @media (max-width: 640px) {
+        flex-direction: column;
+
+        .episodeNumber {
+          width: 100%;
+          padding: 8px 0;
+
+          &::after {
+            display: none;
+          }
+        }
+
+        .episodePoster {
+          width: 100%;
+          height: auto;
+          aspect-ratio: 16 / 9;
+        }
+      }
 
       &:hover {
         background: rgba(255, 255, 255, 0.09);

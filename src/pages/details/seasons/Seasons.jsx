@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useNavigationType } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -67,22 +68,19 @@ const Seasons = ({ data, loading }) => {
   }, [id, data?.seasons, navigationType]);
 
   useEffect(() => {
-    if (selectedSeason && episodesRef.current && !restoringBackRef.current) {
-      const scrollToEpisodes = () => {
-        if (episodesRef.current) {
-          episodesRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        }
-      };
-
-      scrollToEpisodes();
-
-      const timeoutId = setTimeout(scrollToEpisodes, 100);
-
-      return () => clearTimeout(timeoutId);
-    }
+    if (!selectedSeason) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setSelectedSeason(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [selectedSeason]);
 
   return (
@@ -151,15 +149,33 @@ const Seasons = ({ data, loading }) => {
               </div>
             )}
 
-            {selectedSeason && (
-              <div ref={episodesRef}>
-                <Episodes
-                  tvId={id}
-                  seasonNumber={selectedSeason.season_number}
-                  seasonData={selectedSeason}
-                />
-              </div>
-            )}
+            {selectedSeason &&
+              createPortal(
+                <div
+                  className="episodesModalOverlay"
+                  onClick={() => setSelectedSeason(null)}
+                >
+                  <div
+                    className="episodesModal"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="episodesModalClose"
+                      onClick={() => setSelectedSeason(null)}
+                      aria-label="Close episodes"
+                    >
+                      ✕
+                    </button>
+                    <Episodes
+                      tvId={id}
+                      seasonNumber={selectedSeason.season_number}
+                      seasonData={selectedSeason}
+                    />
+                  </div>
+                </div>,
+                document.body,
+              )}
           </>
         ) : (
           <div className="seasonsSkeleton">

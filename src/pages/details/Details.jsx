@@ -5,7 +5,9 @@ import useFetch from "../../hooks/useFetch";
 import ContentWrapper from "../../components/contentWrapper/ContentWrapper";
 import DetailsBanner from "./detailsBanner/DetailsBanner";
 import Cast from "./cast/Cast";
+import Crew from "./crew/Crew";
 import VideosSection from "./videosSection/VideosSection";
+import ImagesSection from "./imagesSection/ImagesSection";
 import Similar from "./carousels/Similar";
 import Recommendation from "./carousels/Recommendation";
 import WatchProviders from "./watchProviders/WatchProviders";
@@ -17,6 +19,7 @@ import SongsSection from "./songsSection/SongsSection";
 import ProductionInsights from "./productionInsights/ProductionInsights";
 import AwardsSection from "./awardsSection/AwardsSection";
 import BingeCalculator from "./bingeCalculator/BingeCalculator";
+import SeriesPulse from "./seriesPulse/SeriesPulse";
 
 const Details = () => {
   const { mediaType, id } = useParams();
@@ -30,7 +33,7 @@ const Details = () => {
   );
   const { data: reviews } = useFetch(`/${mediaType}/${id}/reviews`);
   const { data: details, loading: detailsLoading } = useFetch(
-    `/${mediaType}/${id}?append_to_response=external_ids`,
+    `/${mediaType}/${id}?append_to_response=external_ids,images`,
   );
 
   const getOfficialTrailer = (results) => {
@@ -47,18 +50,21 @@ const Details = () => {
   };
 
   return (
-    <div>
+    <div style={{ width: "100%", overflowX: "hidden" }}>
       <DetailsBanner
         video={getOfficialTrailer(data?.results)}
         crew={credits?.crew}
       />
+      {mediaType === "tv" && <SeriesPulse details={details} />}
       {mediaType === "tv" && <BingeCalculator showId={id} showData={details} />}
       {mediaType === "movie" && (
         <div
           style={{
             display: "flex",
+            flexWrap: "wrap",
             justifyContent: "center",
-            margin: "20px 0",
+            gap: "12px",
+            margin: "20px 15px",
           }}
         >
           <button
@@ -79,16 +85,60 @@ const Details = () => {
             }
             onMouseOut={(e) => (e.target.style.background = "var(--pink)")}
           >
-            Compare Movie
+            ⚖️ Compare Movie
           </button>
+          {details?.title && (
+            <button
+              style={{
+                padding: "12px 24px",
+                background: "rgba(255, 255, 255, 0.08)",
+                color: "white",
+                border: "1px solid rgba(255, 255, 255, 0.2)",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontSize: "1rem",
+                fontWeight: "bold",
+                transition: "all 0.3s",
+              }}
+              onClick={() =>
+                navigate(
+                  `/ai-playlists?q=${encodeURIComponent(`movies like ${details.title}`)}&type=movie`,
+                )
+              }
+            >
+              🎛️ Similar Playlist
+            </button>
+          )}
+          {details?.belongs_to_collection && (
+            <button
+              style={{
+                padding: "12px 24px",
+                background: "var(--gradient)",
+                color: "white",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontSize: "1rem",
+                fontWeight: "bold",
+                transition: "opacity 0.3s",
+              }}
+              onClick={() =>
+                navigate(`/collection/${details.belongs_to_collection.id}`)
+              }
+            >
+              🎞️ {details.belongs_to_collection.name} →
+            </button>
+          )}
         </div>
       )}
       {mediaType === "tv" && (
         <div
           style={{
             display: "flex",
+            flexWrap: "wrap",
             justifyContent: "center",
-            margin: "20px 0",
+            gap: "12px",
+            margin: "20px 15px",
           }}
         >
           <button
@@ -109,22 +159,51 @@ const Details = () => {
             }
             onMouseOut={(e) => (e.target.style.background = "var(--pink)")}
           >
-            Compare Series
+            ⚖️ Compare Series
           </button>
+          {details?.name && (
+            <button
+              style={{
+                padding: "12px 24px",
+                background: "rgba(255, 255, 255, 0.08)",
+                color: "white",
+                border: "1px solid rgba(255, 255, 255, 0.2)",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontSize: "1rem",
+                fontWeight: "bold",
+                transition: "all 0.3s",
+              }}
+              onClick={() =>
+                navigate(
+                  `/ai-playlists?q=${encodeURIComponent(`shows like ${details.name}`)}&type=tv`,
+                )
+              }
+            >
+              🎛️ Similar Playlist
+            </button>
+          )}
         </div>
       )}
       <WatchProviders
-        data={watchProviders?.results?.IN}
+        allResults={watchProviders?.results}
         genres={details?.genres}
       />
       <Cast data={credits?.cast} loading={creditsLoading} />
+      <Crew data={credits?.crew} loading={creditsLoading} />
       <VideosSection data={data} loading={loading} movieDetails={details} />
+      <ImagesSection
+        mediaType={mediaType}
+        id={id}
+        prefetchedImages={details?.images}
+      />
       <Reviews
         data={reviews}
         mediaType={mediaType}
         mediaId={id}
         mediaTitle={details?.title || details?.name}
         overview={details?.overview}
+        releaseDate={details?.release_date || details?.first_air_date}
       />
       <SongsSection
         mediaTitle={details?.title || details?.name}
@@ -133,10 +212,10 @@ const Details = () => {
       {mediaType === "tv" && (
         <Seasons data={details} loading={detailsLoading} />
       )}
-      <AwardsSection movieDetails={details} mediaType={mediaType} />
       <ProductionInsights data={details} loading={detailsLoading} />
       {mediaType === "movie" && <ReleaseDatesSection id={id} />}
       <TranslationsSection mediaType={mediaType} id={id} />
+      <AwardsSection movieDetails={details} mediaType={mediaType} />
       <Similar mediaType={mediaType} id={id} />
       <div>
         <Recommendation mediaType={mediaType} id={id} />

@@ -1,31 +1,54 @@
-import React, { useState } from "react";
-import { useParams } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 
-import useFetch from "../../../hooks/useFetch";
+import { fetchDataFromApi } from "../../../utils/api";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
-import Img from "../../../components/lazyLoadImage/Img";
 import Spinner from "../../../components/spinner/Spinner";
 import VideoPopup from "../../../components/videoPopup/VideoPopup";
+import avatar from "../../../assets/avatar.png";
 import "./style-details.scss";
 
 const EpisodeDetails = () => {
   const { tvId, seasonNumber, episodeNumber } = useParams();
-  const { data, loading } = useFetch(
-    `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}`
-  );
-  const { data: videosData } = useFetch(
-    `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/videos`
-  );
-  const { data: imagesData } = useFetch(
-    `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/images`
-  );
-  const { data: externalIdsData } = useFetch(
-    `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}/external_ids`
-  );
+  const navigate = useNavigate();
   const { url } = useSelector((state) => state.home);
+
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [showVideoPopup, setShowVideoPopup] = useState(false);
   const [videoId, setVideoId] = useState(null);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    let cancelled = false;
+    setLoading(true);
+    setData(null);
+
+    fetchDataFromApi(
+      `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}`,
+      { append_to_response: "videos,images,external_ids" },
+    )
+      .then((res) => {
+        if (!cancelled) {
+          setData(res || null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setData(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tvId, seasonNumber, episodeNumber]);
 
   const handleVideoPlay = (videoKey) => {
     setVideoId(videoKey);
@@ -50,7 +73,7 @@ const EpisodeDetails = () => {
     return (
       <div className="episodeDetailsPage">
         <ContentWrapper>
-          <Spinner />
+          <Spinner initial={true} />
         </ContentWrapper>
       </div>
     );
@@ -60,6 +83,24 @@ const EpisodeDetails = () => {
     return (
       <div className="episodeDetailsPage">
         <ContentWrapper>
+          <div style={{ marginBottom: "20px" }}>
+            <button
+              type="button"
+              onClick={() => navigate(`/tv/${tvId}`)}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "999px",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(255,255,255,0.08)",
+                color: "#fff",
+                fontWeight: 600,
+                cursor: "pointer",
+                fontSize: "13px",
+              }}
+            >
+              ← Back to Series
+            </button>
+          </div>
           <div className="errorMessage">
             <h2>Episode not found</h2>
             <p>The requested episode could not be found.</p>
@@ -69,19 +110,47 @@ const EpisodeDetails = () => {
     );
   }
 
+  const backdropBase = url?.backdrop || "https://image.tmdb.org/t/p/w780";
+  const profileBase = url?.profile || "https://image.tmdb.org/t/p/w185";
+  const videosData = data.videos;
+  const imagesData = data.images;
+  const externalIdsData = data.external_ids;
+
   return (
     <div className="episodeDetailsPage">
       <ContentWrapper>
         <div className="episodeDetailsContent">
+          <div style={{ marginBottom: "20px" }}>
+            <button
+              type="button"
+              onClick={() => navigate(`/tv/${tvId}`)}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "999px",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(255,255,255,0.08)",
+                color: "#fff",
+                fontWeight: 600,
+                cursor: "pointer",
+                fontSize: "13px",
+              }}
+            >
+              ← Back to Series
+            </button>
+          </div>
+
           <div className="episodeHeader">
             <div className="episodePoster">
-              <Img
+              <img
                 src={
                   data.still_path
-                    ? url.backdrop + data.still_path
-                    : "/placeholder-episode.jpg"
+                    ? backdropBase + data.still_path
+                    : avatar
                 }
                 alt={data.name}
+                onError={(e) => {
+                  e.target.src = avatar;
+                }}
               />
             </div>
             <div className="episodeInfo">
@@ -115,19 +184,22 @@ const EpisodeDetails = () => {
               <div className="guestStarsList">
                 {data.guest_stars.slice(0, 10).map((star) => (
                   <div key={star.id} className="guestStar">
-                    <Img
+                    <img
                       src={
                         star.profile_path
-                          ? url.profile + star.profile_path
-                          : "/placeholder-person.jpg"
+                          ? profileBase + star.profile_path
+                          : avatar
                       }
                       alt={star.name}
+                      onError={(e) => {
+                        e.target.src = avatar;
+                      }}
                     />
                     <div className="starInfo">
                       <span className="starName">
-                        <a href={`/person/${star.id}`} className="personLink">
+                        <Link to={`/person/${star.id}`} className="personLink">
                           {star.name}
-                        </a>
+                        </Link>
                       </span>
                       <span className="starCharacter">{star.character}</span>
                     </div>
@@ -142,11 +214,11 @@ const EpisodeDetails = () => {
               <h3 className="centeredTitle">Crew</h3>
               <div className="crewList">
                 {data.crew.slice(0, 8).map((member, index) => (
-                  <div key={index} className="crewMember">
+                  <div key={`${member.id}-${index}`} className="crewMember">
                     <span className="memberName">
-                      <a href={`/person/${member.id}`} className="personLink">
+                      <Link to={`/person/${member.id}`} className="personLink">
                         {member.name}
-                      </a>
+                      </Link>
                     </span>
                     <span className="memberJob">{member.job}</span>
                   </div>
@@ -166,8 +238,8 @@ const EpisodeDetails = () => {
                     onClick={() => handleVideoPlay(video.key)}
                   >
                     <div className="videoThumbnail">
-                      <Img
-                        src={`https://img.youtube.com/vi/${video.key}/maxresdefault.jpg`}
+                      <img
+                        src={`https://img.youtube.com/vi/${video.key}/hqdefault.jpg`}
                         alt={video.name}
                       />
                       <div className="playIcon">
@@ -190,9 +262,10 @@ const EpisodeDetails = () => {
               <div className="imagesList">
                 {imagesData.stills.slice(0, 8).map((image, index) => (
                   <div key={index} className="imageItem">
-                    <Img
-                      src={url.backdrop + image.file_path}
+                    <img
+                      src={backdropBase + image.file_path}
                       alt={`Episode still ${index + 1}`}
+                      loading="lazy"
                     />
                   </div>
                 ))}
@@ -200,46 +273,49 @@ const EpisodeDetails = () => {
             </div>
           )}
 
-          {externalIdsData && (
-            <div className="externalIdsSection">
-              <h3 className="centeredTitle">External Links</h3>
-              <div className="externalLinks">
-                {externalIdsData.imdb_id && (
-                  <a
-                    href={`https://www.imdb.com/title/${externalIdsData.imdb_id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="externalLink"
-                  >
-                    <span className="linkIcon">🎬</span>
-                    <span>IMDB</span>
-                  </a>
-                )}
-                {externalIdsData.tvdb_id && (
-                  <a
-                    href={`https://www.thetvdb.com/?id=${externalIdsData.tvdb_id}&tab=episode`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="externalLink"
-                  >
-                    <span className="linkIcon">📺</span>
-                    <span>TVDB</span>
-                  </a>
-                )}
-                {externalIdsData.tvrage_id && (
-                  <a
-                    href={`https://www.tvrage.com/shows/id-${externalIdsData.tvrage_id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="externalLink"
-                  >
-                    <span className="linkIcon">📺</span>
-                    <span>TVRage</span>
-                  </a>
-                )}
+          {externalIdsData &&
+            (externalIdsData.imdb_id ||
+              externalIdsData.tvdb_id ||
+              externalIdsData.tvrage_id) && (
+              <div className="externalIdsSection">
+                <h3 className="centeredTitle">External Links</h3>
+                <div className="externalLinks">
+                  {externalIdsData.imdb_id && (
+                    <a
+                      href={`https://www.imdb.com/title/${externalIdsData.imdb_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="externalLink"
+                    >
+                      <span className="linkIcon">🎬</span>
+                      <span>IMDB</span>
+                    </a>
+                  )}
+                  {externalIdsData.tvdb_id && (
+                    <a
+                      href={`https://www.thetvdb.com/?id=${externalIdsData.tvdb_id}&tab=episode`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="externalLink"
+                    >
+                      <span className="linkIcon">📺</span>
+                      <span>TVDB</span>
+                    </a>
+                  )}
+                  {externalIdsData.tvrage_id && (
+                    <a
+                      href={`https://www.tvrage.com/shows/id-${externalIdsData.tvrage_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="externalLink"
+                    >
+                      <span className="linkIcon">📺</span>
+                      <span>TVRage</span>
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
         </div>
       </ContentWrapper>
 

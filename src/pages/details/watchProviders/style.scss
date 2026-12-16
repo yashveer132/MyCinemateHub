@@ -5,6 +5,33 @@
   padding: 30px 0;
   background: var(--black2);
 
+  .regionSelectorBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 20px;
+
+    .regionLabel {
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .regionSelect {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: var(--black3);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+  }
+
   .watchOptions {
     display: flex;
     justify-content: center;
@@ -12,6 +39,11 @@
     gap: 30px;
     overflow-x: auto;
     padding-bottom: 16px;
+
+    @media (max-width: 768px) {
+      justify-content: flex-start;
+      gap: 16px;
+    }
 
     &::-webkit-scrollbar {
       height: 5px;
@@ -35,19 +67,39 @@
 
         .genreChartContainer {
           width: 240px;
-          height: 180px;
+          height: 130px;
           margin: 0 auto;
-
-          .recharts-pie-label-text {
-            fill: white !important;
-            font-size: 11px;
-          }
 
           .recharts-tooltip-content {
             background: rgba(0, 0, 0, 0.9) !important;
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 8px;
             color: white !important;
+          }
+        }
+
+        .genreLegend {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 6px 12px;
+          margin-top: 10px;
+          max-width: 240px;
+
+          .genreLegendItem {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+
+            .legendDot {
+              width: 9px;
+              height: 9px;
+              border-radius: 50%;
+              flex-shrink: 0;
+            }
           }
         }
       }

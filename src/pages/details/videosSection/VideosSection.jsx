@@ -58,6 +58,7 @@ const VideosSection = ({ data, loading, movieDetails }) => {
         setLoadingVideos(true);
         try {
           const title = movieDetails.title || movieDetails.name;
+          const mediaType = movieDetails.title ? "movie" : "tv";
           const releaseDate =
             movieDetails.release_date || movieDetails.first_air_date;
           const year = releaseDate
@@ -67,20 +68,28 @@ const VideosSection = ({ data, loading, movieDetails }) => {
 
           const [trailers, bts, interviews, reactions, premieres] =
             await Promise.all([
-              searchOfficialTrailers(title, year),
-              searchBehindTheScenes(title, year),
-              searchInterviewsPodcasts(title, year, cast),
-              searchFanReactions(title, year),
-              searchFestivalsPremieres(title, year),
+              searchOfficialTrailers(title, year, mediaType),
+              searchBehindTheScenes(title, year, mediaType),
+              searchInterviewsPodcasts(title, year, cast, mediaType),
+              searchFanReactions(title, year, mediaType),
+              searchFestivalsPremieres(title, year, mediaType),
             ]);
 
           if (isMounted) {
+            const globalSeen = new Set();
+            const dedupeUnique = (list) =>
+              (list || []).filter((v) => {
+                if (!v?.id || globalSeen.has(v.id)) return false;
+                globalSeen.add(v.id);
+                return true;
+              });
+
             setVideos({
-              trailers,
-              bts,
-              interviews,
-              reactions,
-              premieres,
+              trailers: dedupeUnique(trailers),
+              bts: dedupeUnique(bts),
+              interviews: dedupeUnique(interviews),
+              reactions: dedupeUnique(reactions),
+              premieres: dedupeUnique(premieres),
             });
           }
         } catch (error) {

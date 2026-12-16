@@ -197,13 +197,24 @@ const getReviewType = (post) => {
   return "general";
 };
 
-export const searchRelatedPosts = async (title, mediaType = "movie") => {
+const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const searchRelatedPosts = async (
+  title,
+  mediaType = "movie",
+  releaseYear = null,
+) => {
   try {
     const token = await getRedditAccessToken();
     if (!token) return { posts: [], error: "Failed to get access token" };
 
     const cleanTitle = title.replace(/[^\w\s]/g, "").trim();
+    if (!cleanTitle) return { posts: [], error: null };
     const searchTerms = cleanTitle.split(" ").filter((word) => word.length > 2);
+    const titleBoundaryRegex = new RegExp(
+      `\\b${escapeRegExp(cleanTitle.toLowerCase())}\\b`,
+      "i",
+    );
 
     const exactTitleQuery = `title:"${cleanTitle}"`;
     const mediaKeywords =
@@ -212,6 +223,7 @@ export const searchRelatedPosts = async (title, mediaType = "movie") => {
     const finalQuery = exactTitleQuery;
 
     const allPosts = [];
+    const seenPostIds = new Set();
 
     const primarySubreddits =
       mediaType === "movie"
@@ -245,14 +257,19 @@ export const searchRelatedPosts = async (title, mediaType = "movie") => {
 
         const posts = response.data.data.children
           .filter((post) => {
+            if (seenPostIds.has(post.data.id)) return false;
+
             const postTitle = post.data.title.toLowerCase();
             const postText = post.data.selftext.toLowerCase();
             const fullContent = `${postTitle} ${postText}`;
 
-            const hasTitleInPostTitle = postTitle.includes(
-              cleanTitle.toLowerCase(),
-            );
+            const hasTitleInPostTitle = titleBoundaryRegex.test(postTitle);
             if (!hasTitleInPostTitle) return false;
+
+            if (releaseYear && post.data.created_utc) {
+              const postYear = new Date(post.data.created_utc * 1000).getFullYear();
+              if (postYear < releaseYear - 1) return false;
+            }
 
             const isReviewType = isReviewPost(post.data);
             const hasMediaContext = mediaKeywords.some((keyword) =>
@@ -264,12 +281,16 @@ export const searchRelatedPosts = async (title, mediaType = "movie") => {
               postTitle.includes("meme") ||
               post.data.score < 5;
 
-            return (
+            const keep =
               (isReviewType || post.data.num_comments > 10) &&
               hasMediaContext &&
               !isMemeOrJunk &&
-              post.data.selftext.length > 50 
-            );
+              post.data.selftext.length > 50;
+
+            if (keep) {
+              seenPostIds.add(post.data.id);
+            }
+            return keep;
           })
           .map((post) => ({
             id: post.data.id,

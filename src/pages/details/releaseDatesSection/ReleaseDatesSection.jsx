@@ -5,7 +5,7 @@ import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import "./style.scss";
 
 const ReleaseDatesSection = ({ id }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const itemsPerPage = 3;
@@ -136,7 +136,14 @@ const ReleaseDatesSection = ({ id }) => {
                             </span>
                           </div>
                           <div className="releasesList">
-                            {country.release_dates?.map((release, index) => (
+                            {Array.from(
+                              new Map(
+                                (country.release_dates || []).map((r) => [
+                                  `${r.type}-${r.release_date}-${r.certification || ""}`,
+                                  r,
+                                ]),
+                              ).values(),
+                            ).map((release, index) => (
                               <div key={index} className="releaseItem">
                                 <div className="releaseType">
                                   {getReleaseTypeLabel(release.type)}

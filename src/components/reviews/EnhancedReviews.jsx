@@ -7,7 +7,7 @@ import { searchRelatedPosts } from "../../utils/reddit";
 import RedditPostModal from "./RedditPostModal";
 import "./style.scss";
 
-const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview }) => {
+const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview, releaseDate }) => {
   const TMDB_WORD_LIMIT = 80;
   const [expandedReviewIds, setExpandedReviewIds] = useState([]);
 
@@ -41,15 +41,20 @@ const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview }) => {
   };
 
   useEffect(() => {
+    setRedditReviews([]);
+    setExpanded(false);
     if (mediaTitle) {
       fetchRedditReviews();
     }
-  }, [mediaTitle]);
+  }, [mediaTitle, mediaId, releaseDate]);
 
   const fetchRedditReviews = async () => {
     setRedditLoading(true);
     try {
-      const result = await searchRelatedPosts(mediaTitle, mediaType);
+      const releaseYear = releaseDate
+        ? new Date(releaseDate).getFullYear()
+        : null;
+      const result = await searchRelatedPosts(mediaTitle, mediaType, releaseYear);
       if (result.posts) {
         setRedditReviews(result.posts);
       }

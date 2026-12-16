@@ -199,8 +199,10 @@ export const getBestTrailer = (item) => {
     return (
         yt.find((v) => v.type === "Trailer" && v.official) ||
         yt.find((v) => v.type === "Trailer") ||
+        yt.find((v) => v.type === "Teaser" && v.official) ||
         yt.find((v) => v.type === "Teaser") ||
-        yt[0]
+        yt.find((v) => v.name?.toLowerCase().includes("trailer")) ||
+        null
     );
 };
 

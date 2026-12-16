@@ -1,12 +1,58 @@
 @import "../../../mixins.scss";
 
 .bingeCalculator {
+  margin-top: 40px;
   margin-bottom: 30px;
   position: relative;
-  padding: 0 10px;
+  padding: 10px 10px 0;
 
   @include md {
-    padding: 0;
+    margin-top: 50px;
+    padding: 10px 0 0;
+  }
+
+  .timeSavedBadge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #34d399;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .dailyPaceSelector {
+    margin: 16px 0 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    .paceLabel {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .paceChip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+
+      &.active {
+        background: var(--pink);
+        border-color: var(--pink);
+        color: #fff;
+      }
+    }
   }
 
   .sectionHeading {

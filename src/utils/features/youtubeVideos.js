@@ -170,17 +170,62 @@ const getVideoStatistics = async (videoIds, retryCount = 0) => {
   }
 };
 
-export const searchOfficialTrailers = async (title, year = "") => {
+const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const filterRelevantVideos = (videos, title, year = "", mediaType = "movie") => {
+  if (!Array.isArray(videos) || !title) return [];
+  const cleanTitle = title.trim();
+  const titleRegex = new RegExp(`\\b${escapeRegExp(cleanTitle)}\\b`, "i");
+  const releaseYearNum = year ? parseInt(year, 10) : null;
+  const noisePatterns = [
+    /\ba\$ap\s*rocky\b/i,
+    /\basap\s*rocky\b/i,
+    /\bofficial\s+music\s+video\b/i,
+    /\bofficial\s+audio\b/i,
+    /\blyric\s+video\b/i,
+    /\btype\s+beat\b/i,
+    /\bfull\s+album\b/i,
+  ];
+
+  return videos.filter((v) => {
+    const vTitle = v.title || "";
+    const vDesc = v.description || "";
+    const combined = `${vTitle} ${vDesc}`;
+
+    if (!titleRegex.test(combined)) return false;
+
+    if (noisePatterns.some((re) => re.test(combined))) return false;
+
+    if (releaseYearNum && !isNaN(releaseYearNum) && v.publishedAt) {
+      const pubYear = new Date(v.publishedAt).getFullYear();
+      if (pubYear < releaseYearNum - 1) return false;
+    }
+
+    return true;
+  });
+};
+
+export const searchOfficialTrailers = async (
+  title,
+  year = "",
+  mediaType = "movie",
+) => {
+  const mediaHint = mediaType === "tv" ? "series" : "movie";
   const queries = [
-    `${title} ${year} official trailer`,
-    `${title} ${year} trailer`,
+    `"${title}" ${year} official trailer`,
+    `"${title}" ${year} ${mediaHint} trailer`,
   ];
 
   for (const query of queries) {
-    const results = await searchYouTubeVideos(query, {
-      maxResults: 8,
-      order: "relevance",
-    });
+    const results = filterRelevantVideos(
+      await searchYouTubeVideos(query, {
+        maxResults: 10,
+        order: "relevance",
+      }),
+      title,
+      year,
+      mediaType,
+    );
 
     if (results.length > 0) {
       return results;
@@ -190,19 +235,29 @@ export const searchOfficialTrailers = async (title, year = "") => {
   return [];
 };
 
-export const searchBehindTheScenes = async (title, year = "") => {
+export const searchBehindTheScenes = async (
+  title,
+  year = "",
+  mediaType = "movie",
+) => {
+  const mediaHint = mediaType === "tv" ? "series" : "movie";
   const queries = [
-    `${title} ${year} behind the scenes`,
-    `${title} ${year} making of`,
-    `${title} ${year} BTS featurette`,
+    `"${title}" ${year} ${mediaHint} behind the scenes`,
+    `"${title}" ${year} making of`,
+    `"${title}" ${year} BTS featurette`,
   ];
 
   for (const query of queries) {
-    const results = await searchYouTubeVideos(query, {
-      maxResults: 8,
-      order: "relevance",
-      videoDuration: "medium",
-    });
+    const results = filterRelevantVideos(
+      await searchYouTubeVideos(query, {
+        maxResults: 10,
+        order: "relevance",
+        videoDuration: "medium",
+      }),
+      title,
+      year,
+      mediaType,
+    );
 
     if (results.length > 0) {
       return results;
@@ -212,25 +267,35 @@ export const searchBehindTheScenes = async (title, year = "") => {
   return [];
 };
 
-export const searchInterviewsPodcasts = async (title, year = "", cast = []) => {
+export const searchInterviewsPodcasts = async (
+  title,
+  year = "",
+  cast = [],
+  mediaType = "movie",
+) => {
+  const mediaHint = mediaType === "tv" ? "series" : "movie";
   const castNames = cast
-    .slice(0, 3)
+    .slice(0, 2)
     .map((c) => c.name)
     .join(" ");
 
   const queries = [
-    `${title} ${year} cast interview`,
-    `${title} ${year} ${castNames} interview`,
-    `${title} ${year} director interview`,
-    `${title} ${year} podcast`,
+    `"${title}" ${year} ${mediaHint} cast interview`,
+    `"${title}" ${castNames} interview`,
+    `"${title}" ${year} director interview`,
   ];
 
   for (const query of queries) {
-    const results = await searchYouTubeVideos(query, {
-      maxResults: 8,
-      order: "relevance",
-      videoDuration: "medium",
-    });
+    const results = filterRelevantVideos(
+      await searchYouTubeVideos(query, {
+        maxResults: 10,
+        order: "relevance",
+        videoDuration: "medium",
+      }),
+      title,
+      year,
+      mediaType,
+    );
 
     if (results.length > 0) {
       return results;
@@ -240,20 +305,29 @@ export const searchInterviewsPodcasts = async (title, year = "", cast = []) => {
   return [];
 };
 
-export const searchFanReactions = async (title, year = "") => {
+export const searchFanReactions = async (
+  title,
+  year = "",
+  mediaType = "movie",
+) => {
+  const mediaHint = mediaType === "tv" ? "tv show" : "movie";
   const queries = [
-    `${title} ${year} reaction`,
-    `${title} ${year} review`,
-    `${title} ${year} movie review`,
-    `${title} ${year} ending explained`,
+    `"${title}" ${year} ${mediaHint} review reaction`,
+    `"${title}" ${year} ${mediaHint} review`,
+    `"${title}" ${year} ending explained`,
   ];
 
   for (const query of queries) {
-    const results = await searchYouTubeVideos(query, {
-      maxResults: 8,
-      order: "viewCount",
-      videoDuration: "medium",
-    });
+    const results = filterRelevantVideos(
+      await searchYouTubeVideos(query, {
+        maxResults: 10,
+        order: "relevance",
+        videoDuration: "medium",
+      }),
+      title,
+      year,
+      mediaType,
+    );
 
     if (results.length > 0) {
       return results;
@@ -263,19 +337,28 @@ export const searchFanReactions = async (title, year = "") => {
   return [];
 };
 
-export const searchFestivalsPremieres = async (title, year = "") => {
+export const searchFestivalsPremieres = async (
+  title,
+  year = "",
+  mediaType = "movie",
+) => {
+  const mediaHint = mediaType === "tv" ? "series" : "movie";
   const queries = [
-    `${title} ${year} premiere red carpet`,
-    `${title} ${year} film festival`,
-    `${title} ${year} press conference`,
-    `${title} ${year} premiere event`,
+    `"${title}" ${year} ${mediaHint} premiere red carpet`,
+    `"${title}" ${year} film festival`,
+    `"${title}" ${year} press conference`,
   ];
 
   for (const query of queries) {
-    const results = await searchYouTubeVideos(query, {
-      maxResults: 8,
-      order: "date",
-    });
+    const results = filterRelevantVideos(
+      await searchYouTubeVideos(query, {
+        maxResults: 10,
+        order: "relevance",
+      }),
+      title,
+      year,
+      mediaType,
+    );
 
     if (results.length > 0) {
       return results;

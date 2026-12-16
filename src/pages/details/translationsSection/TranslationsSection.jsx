@@ -5,7 +5,7 @@ import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import "./style.scss";
 
 const TranslationsSection = ({ mediaType, id }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const getItemsPerPage = () => {

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { fetchDataFromApi } from "../../../utils/api";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
 import { generateGoogleCalendarLink } from "../../../utils/calendar";
+import Episodes from "../episodes/Episodes";
 import "./style.scss";
 
 const BingeCalculator = ({ showId, showData }) => {
@@ -9,6 +11,22 @@ const BingeCalculator = ({ showId, showData }) => {
   const [loading, setLoading] = useState(true);
   const [totalMinutes, setTotalMinutes] = useState(0);
   const [selectedSpeed, setSelectedSpeed] = useState(1);
+  const [hoursPerDay, setHoursPerDay] = useState(3);
+  const [modalSeason, setModalSeason] = useState(null);
+
+  useEffect(() => {
+    if (!modalSeason) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setModalSeason(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [modalSeason]);
 
   useEffect(() => {
     const fetchAllSeasonsData = async () => {
@@ -29,10 +47,11 @@ const BingeCalculator = ({ showId, showData }) => {
 
         const seasonsDetails = await Promise.all(seasonPromises);
 
+        const fallbackRuntime = showData?.episode_run_time?.[0] || 0;
         const processedSeasons = seasonsDetails.map((seasonDetail) => {
           const episodes = seasonDetail.episodes || [];
           const totalRuntime = episodes.reduce((sum, episode) => {
-            return sum + (episode.runtime || 0);
+            return sum + (episode.runtime || fallbackRuntime);
           }, 0);
 
           return {
@@ -95,11 +114,21 @@ const BingeCalculator = ({ showId, showData }) => {
     return parts.join(", ");
   };
 
-  const getEstimatedCompletionTime = (minutes, speed) => {
-    const hoursPerDay = 3;
+  const getEstimatedCompletionTime = (minutes, speed, dailyHours = hoursPerDay) => {
     const totalHours = minutes / 60 / speed;
-    const days = Math.ceil(totalHours / hoursPerDay);
+    const days = Math.max(1, Math.ceil(totalHours / dailyHours));
     return days;
+  };
+
+  const getFinishDateLabel = (minutes, speed, dailyHours = hoursPerDay) => {
+    const days = getEstimatedCompletionTime(minutes, speed, dailyHours);
+    const finish = new Date();
+    finish.setDate(finish.getDate() + days);
+    return finish.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
   };
 
   const skeleton = () => (
@@ -177,6 +206,34 @@ const BingeCalculator = ({ showId, showData }) => {
             <div className="totalTimeValue">
               {formatDetailedTime(totalMinutes, selectedSpeed)}
             </div>
+            {selectedSpeed > 1 && totalMinutes > 0 && (
+              <div className="timeSavedBadge">
+                ⚡ You save{" "}
+                {formatTime(
+                  totalMinutes - Math.round(totalMinutes / selectedSpeed),
+                  1,
+                )}{" "}
+                at {selectedSpeed}x
+              </div>
+            )}
+            <div className="dailyPaceSelector">
+              <span className="paceLabel">Daily Pace:</span>
+              {[
+                { hrs: 1, label: "1h/day (Casual)" },
+                { hrs: 2, label: "2h/day (Steady)" },
+                { hrs: 3, label: "3h/day (Binge)" },
+                { hrs: 5, label: "5h/day (Marathon)" },
+              ].map((p) => (
+                <button
+                  type="button"
+                  key={p.hrs}
+                  className={`paceChip ${hoursPerDay === p.hrs ? "active" : ""}`}
+                  onClick={() => setHoursPerDay(p.hrs)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
             <div className="totalTimeStats">
               <div className="statItem">
                 <span className="statIcon">📺</span>
@@ -193,9 +250,11 @@ const BingeCalculator = ({ showId, showData }) => {
               <div className="statItem">
                 <span className="statIcon">📅</span>
                 <span className="statValue">
-                  {getEstimatedCompletionTime(totalMinutes, selectedSpeed)}
+                  {getEstimatedCompletionTime(totalMinutes, selectedSpeed)}d
                 </span>
-                <span className="statLabel">Days (3h/day)</span>
+                <span className="statLabel">
+                  Finish by {getFinishDateLabel(totalMinutes, selectedSpeed)}
+                </span>
               </div>
             </div>
             <div className="calendarSyncAction">
@@ -216,14 +275,21 @@ const BingeCalculator = ({ showId, showData }) => {
                     `• Seasons: ${seasonData.length}\n` +
                     `• Total Episodes: ${totalEpisodes}\n` +
                     `• Total Runtime: ${formatDetailedTime(totalMinutes, selectedSpeed)}\n` +
-                    `• Binge Pace: ${estimatedDays} days (estimated at 3 hours/day)\n\n` +
+                    `• Binge Pace: ${estimatedDays} days (${hoursPerDay}h/day, finish by ${getFinishDateLabel(totalMinutes, selectedSpeed)})\n\n` +
                     `Generated via Cinemate. Happy Bingeing! 🍿`;
 
+                  const startDate = new Date().toISOString().split("T")[0];
+                  const endDate = new Date(
+                    Date.now() + estimatedDays * 86400000,
+                  )
+                    .toISOString()
+                    .split("T")[0];
                   const link = generateGoogleCalendarLink({
                     title: `🍿 Binge Session: ${showData.name}`,
                     description,
                     location: window.location.href,
-                    startDate: new Date().toISOString().split("T")[0],
+                    startDate,
+                    endDate,
                     allDay: true,
                   });
 
@@ -241,7 +307,12 @@ const BingeCalculator = ({ showId, showData }) => {
             <div
               key={season.seasonNumber}
               className="seasonCard"
-              style={{ "--animation-delay": `${index * 0.1}s` }}
+              style={{
+                "--animation-delay": `${index * 0.1}s`,
+                cursor: "pointer",
+              }}
+              onClick={() => setModalSeason(season)}
+              title={`View Season ${season.seasonNumber} episodes`}
             >
               <div className="seasonHeader">
                 <div className="seasonNumber">Season {season.seasonNumber}</div>
@@ -296,6 +367,33 @@ const BingeCalculator = ({ showId, showData }) => {
           ))}
         </div>
       </ContentWrapper>
+      {modalSeason &&
+        createPortal(
+          <div
+            className="episodesModalOverlay"
+            onClick={() => setModalSeason(null)}
+          >
+            <div
+              className="episodesModal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="episodesModalClose"
+                onClick={() => setModalSeason(null)}
+                aria-label="Close episodes"
+              >
+                ✕
+              </button>
+              <Episodes
+                tvId={showId}
+                seasonNumber={modalSeason.seasonNumber}
+                seasonData={{ episode_count: modalSeason.episodeCount }}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };
