@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import InfiniteScroll from "react-infinite-scroll-component";
 import Select from "react-select";
 
@@ -94,6 +95,9 @@ const TopShows = () => {
   const [certification, setCertification] = useState(null);
   const [runtime, setRuntime] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [activePreset, setActivePreset] = useState("default");
+  const [spotlight, setSpotlight] = useState(null);
+  const navigate = useNavigate();
 
   const { data: genresData } = useFetch(`/genre/tv/list`);
 
@@ -152,8 +156,81 @@ const TopShows = () => {
     setData(null);
     setPageNum(1);
     setShowFilters(false);
+    setActivePreset("default");
+    setSpotlight(null);
     fetchInitialData();
   }, []);
+
+  const applyPreset = (presetId) => {
+    setActivePreset(presetId);
+    setSpotlight(null);
+    setGenre(null);
+    setFromYear("");
+    setToYear("");
+    setLanguage(null);
+    setCertification(null);
+    setRuntime(null);
+
+    if (presetId === "default") {
+      filters = {
+        sort_by: "vote_average.desc",
+        "vote_average.gte": "7",
+        "vote_count.gte": "1000",
+      };
+      setSortby({ value: "vote_average.desc", label: "Rating Descending" });
+      setRating({ value: "7", label: "7+ ⭐ Great" });
+      setVoteCount({ value: "1000", label: "1000+ votes (Well-known)" });
+    } else if (presetId === "icons") {
+      filters = {
+        sort_by: "vote_average.desc",
+        "vote_average.gte": "8.2",
+        "vote_count.gte": "3000",
+      };
+      setSortby({ value: "vote_average.desc", label: "Rating Descending" });
+      setRating({ value: "8", label: "8+ ⭐ Excellent" });
+      setVoteCount({ value: "3000", label: "3000+ votes (Popular)" });
+    } else if (presetId === "modern") {
+      filters = {
+        sort_by: "vote_average.desc",
+        "vote_average.gte": "7.8",
+        "vote_count.gte": "1000",
+        "first_air_date.gte": "2015-01-01",
+      };
+      setFromYear("2015");
+      setSortby({ value: "vote_average.desc", label: "Rating Descending" });
+      setRating({ value: "7", label: "7+ ⭐ Great" });
+      setVoteCount({ value: "1000", label: "1000+ votes (Well-known)" });
+    } else if (presetId === "golden") {
+      filters = {
+        sort_by: "vote_average.desc",
+        "vote_average.gte": "7.5",
+        "vote_count.gte": "500",
+        "first_air_date.lte": "1999-12-31",
+      };
+      setToYear("1999");
+      setSortby({ value: "vote_average.desc", label: "Rating Descending" });
+      setRating({ value: "7", label: "7+ ⭐ Great" });
+      setVoteCount({ value: "500", label: "500+ votes (Moderate)" });
+    } else if (presetId === "cult") {
+      filters = {
+        sort_by: "vote_average.desc",
+        "vote_average.gte": "7.5",
+        "vote_count.gte": "200",
+        "vote_count.lte": "1000",
+      };
+      setSortby({ value: "vote_average.desc", label: "Rating Descending" });
+      setRating({ value: "7", label: "7+ ⭐ Great" });
+      setVoteCount({ value: "200", label: "200+ votes (Some reviews)" });
+    }
+    setPageNum(1);
+    fetchInitialData();
+  };
+
+  const handleSurprisePick = () => {
+    const items = data?.results || [];
+    if (!items.length) return;
+    setSpotlight(items[Math.floor(Math.random() * items.length)]);
+  };
 
   const onChange = (selectedItems, action) => {
     if (action.name === "sortby") {
@@ -187,10 +264,11 @@ const TopShows = () => {
 
     if (action.name === "voteCount") {
       setVoteCount(selectedItems);
+      delete filters["vote_count.lte"];
       if (action.action !== "clear") {
         filters["vote_count.gte"] = selectedItems.value;
       } else {
-        filters["vote_count.gte"] = "1000";
+        filters["vote_count.gte"] = "200";
       }
     }
 
@@ -230,6 +308,8 @@ const TopShows = () => {
       }
     }
 
+    setActivePreset(null);
+    setSpotlight(null);
     setPageNum(1);
     fetchInitialData();
   };
@@ -250,6 +330,8 @@ const TopShows = () => {
         delete filters["first_air_date.lte"];
       }
     }
+    setActivePreset(null);
+    setSpotlight(null);
     setPageNum(1);
     fetchInitialData();
   };
@@ -259,7 +341,55 @@ const TopShows = () => {
       <ContentWrapper>
         <div className="pageHeader">
           <div className="pageTitle">📺 Top Rated TV Shows</div>
-          <button 
+          <div className="quickPresetBar">
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "icons" ? "active" : ""}`}
+              onClick={() => applyPreset("icons")}
+            >
+              🏆 All-Time Icons
+            </button>
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "modern" ? "active" : ""}`}
+              onClick={() => applyPreset("modern")}
+            >
+              🔥 Modern Classics (2015+)
+            </button>
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "golden" ? "active" : ""}`}
+              onClick={() => applyPreset("golden")}
+            >
+              🎞️ Golden Era (Pre-2000)
+            </button>
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "cult" ? "active" : ""}`}
+              onClick={() => applyPreset("cult")}
+            >
+              💎 Cult &amp; Underrated
+            </button>
+            {data?.results?.length > 0 && (
+              <button
+                type="button"
+                className="presetChip presetChip--surprise"
+                onClick={handleSurprisePick}
+              >
+                🎲 Random Masterpiece
+              </button>
+            )}
+            {activePreset !== "default" && (
+              <button
+                type="button"
+                className="presetChip presetChip--reset"
+                onClick={() => applyPreset("default")}
+              >
+                ↺ Reset
+              </button>
+            )}
+          </div>
+          <button
             className={`filterToggleBtn ${showFilters ? "active" : ""}`}
             onClick={() => setShowFilters(!showFilters)}
           >
@@ -371,6 +501,43 @@ const TopShows = () => {
           </div>
         </div>
         {loading && <Spinner initial={true} />}
+        {!loading && data?.total_results > 0 && (
+          <div className="exploreResultsMeta">
+            <span className="resultsCountPill">
+              {data.total_results.toLocaleString()} top-rated TV shows
+            </span>
+          </div>
+        )}
+        {spotlight && (
+          <div className="exploreSpotlightCard">
+            <span className="spotlightTag">🎲 Random Masterpiece</span>
+            <h4>{spotlight.title || spotlight.name}</h4>
+            <div className="spotlightMeta">
+              <span>{(spotlight.first_air_date || "").slice(0, 4) || "N/A"}</span>
+              {spotlight.vote_average > 0 && (
+                <span className="gold">★ {spotlight.vote_average.toFixed(1)}</span>
+              )}
+            </div>
+            {spotlight.overview && (
+              <p className="spotlightOverview">{spotlight.overview}</p>
+            )}
+            <div className="spotlightBtns">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => navigate(`/tv/${spotlight.id}`)}
+              >
+                View Details
+              </button>
+              <button type="button" onClick={handleSurprisePick}>
+                ↻ Spin Again
+              </button>
+              <button type="button" onClick={() => setSpotlight(null)}>
+                ✕ Close
+              </button>
+            </div>
+          </div>
+        )}
         {!loading && (
           <>
             {data?.results?.length > 0 ? (

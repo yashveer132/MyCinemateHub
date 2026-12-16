@@ -1,11 +1,160 @@
 @import "../../mixins.scss";
+
 .explorePage {
   min-height: 700px;
   padding-top: 80px;
+  width: 100%;
+  overflow-x: hidden;
 
   @include md {
     padding-top: 100px;
   }
+
+  .quickPresetBar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 auto 18px;
+    max-width: 1000px;
+
+    .presetChip {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      @media (max-width: 480px) {
+        padding: 6px 11px;
+        font-size: 12px;
+      }
+
+      &:hover {
+        border-color: var(--pink);
+        color: #fff;
+      }
+
+      &.active {
+        background: var(--gradient);
+        border-color: transparent;
+        color: #fff;
+      }
+
+      &--surprise {
+        border-color: rgba(248, 158, 0, 0.45);
+        background: rgba(248, 158, 0, 0.14);
+        color: #fbbf24;
+
+        &:hover {
+          background: rgba(248, 158, 0, 0.25);
+          border-color: #fbbf24;
+        }
+      }
+
+      &--reset {
+        border-color: rgba(239, 68, 68, 0.4);
+        color: #fca5a5;
+      }
+    }
+  }
+
+  .exploreResultsMeta {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 18px;
+
+    .resultsCountPill {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.78);
+    }
+  }
+
+  .exploreSpotlightCard {
+    margin: 0 auto 26px;
+    max-width: 680px;
+    background: linear-gradient(135deg, rgba(218, 47, 104, 0.16), rgba(4, 18, 38, 0.95));
+    border: 1px solid rgba(218, 47, 104, 0.35);
+    border-radius: 16px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+
+    .spotlightTag {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--orange);
+    }
+
+    h4 {
+      color: #fff;
+      font-size: 1.2rem;
+      margin: 0;
+    }
+
+    .spotlightMeta {
+      display: flex;
+      gap: 12px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.75);
+
+      .gold {
+        color: var(--orange);
+        font-weight: 700;
+      }
+    }
+
+    .spotlightOverview {
+      font-size: 13.5px;
+      color: rgba(255, 255, 255, 0.78);
+      line-height: 1.45;
+      max-width: 560px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin: 0;
+    }
+
+    .spotlightBtns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+
+      button {
+        padding: 7px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+
+        &.primary {
+          background: var(--pink);
+          border-color: var(--pink);
+        }
+      }
+    }
+  }
+
   .resultNotFound {
     display: flex;
     flex-direction: column;
@@ -32,6 +181,7 @@
       opacity: 0.7;
     }
   }
+
   .pageHeader {
     display: flex;
     justify-content: center;
@@ -72,6 +222,7 @@
       }
     }
   }
+
   .pageTitle {
     font-size: 22px;
     line-height: 28px;
@@ -88,6 +239,7 @@
       padding: 0;
     }
   }
+
   .filters {
     display: none;
     gap: 12px;
@@ -297,6 +449,7 @@
       }
     }
   }
+
   .content {
     display: flex;
     flex-flow: row wrap;
@@ -326,12 +479,15 @@
       @include lg {
         width: calc(20% - 16px);
       }
+
       .posterBlock {
         margin-bottom: 30px;
       }
+
       @include md {
         width: calc(25% - 15px);
       }
+
       @include lg {
         width: calc(20% - 16px);
       }
@@ -344,6 +500,7 @@
     opacity: 0;
     transform: translateY(-12px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);

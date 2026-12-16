@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import InfiniteScroll from "react-infinite-scroll-component";
 import Select from "react-select";
 
@@ -13,18 +13,28 @@ import Spinner from "../../components/spinner/Spinner";
 
 let filters = {};
 
-const sortbyData = [
+const getSortByData = (mediaType) => [
   { value: "popularity.desc", label: "Popularity Descending" },
   { value: "popularity.asc", label: "Popularity Ascending" },
   { value: "vote_average.desc", label: "Rating Descending" },
   { value: "vote_average.asc", label: "Rating Ascending" },
   {
-    value: "primary_release_date.desc",
+    value:
+      mediaType === "tv" ? "first_air_date.desc" : "primary_release_date.desc",
     label: "Release Date Descending",
   },
-  { value: "primary_release_date.asc", label: "Release Date Ascending" },
-  { value: "original_title.asc", label: "Title (A-Z)" },
-  { value: "revenue.desc", label: "Revenue Descending" },
+  {
+    value:
+      mediaType === "tv" ? "first_air_date.asc" : "primary_release_date.asc",
+    label: "Release Date Ascending",
+  },
+  {
+    value: mediaType === "tv" ? "name.asc" : "original_title.asc",
+    label: "Title (A-Z)",
+  },
+  ...(mediaType === "movie"
+    ? [{ value: "revenue.desc", label: "Revenue Descending" }]
+    : []),
 ];
 
 const certificationData = {
@@ -111,7 +121,10 @@ const Explore = () => {
   const [certification, setCertification] = useState(null);
   const [runtime, setRuntime] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [activePreset, setActivePreset] = useState("latest");
+  const [spotlight, setSpotlight] = useState(null);
   const { mediaType } = useParams();
+  const navigate = useNavigate();
 
   const { data: genresData } = useFetch(`/genre/${mediaType}/list`);
 
@@ -161,11 +174,34 @@ const Explore = () => {
       });
   };
 
+  const getDefaultDateWindow = (mt) => {
+    const now = new Date();
+    const today = now.toISOString().split("T")[0];
+    const oneYearAgo = new Date(
+      now.getFullYear() - 1,
+      now.getMonth(),
+      now.getDate(),
+    )
+      .toISOString()
+      .split("T")[0];
+    const dateKey = mt === "tv" ? "first_air_date" : "primary_release_date";
+    return {
+      dateKey,
+      today,
+      oneYearAgo,
+    };
+  };
+
   useEffect(() => {
-    filters = {};
+    const { dateKey, today, oneYearAgo } = getDefaultDateWindow(mediaType);
+    filters = {
+      sort_by: "popularity.desc",
+      [`${dateKey}.gte`]: oneYearAgo,
+      [`${dateKey}.lte`]: today,
+    };
     setData(null);
     setPageNum(1);
-    setSortby(null);
+    setSortby({ value: "popularity.desc", label: "Popularity Descending" });
     setGenre(null);
     setFromYear("");
     setToYear("");
@@ -175,16 +211,102 @@ const Explore = () => {
     setCertification(null);
     setRuntime(null);
     setShowFilters(false);
+    setActivePreset("latest");
+    setSpotlight(null);
     fetchInitialData();
   }, [mediaType]);
 
+  const applyPreset = (presetId) => {
+    const { dateKey, today, oneYearAgo } = getDefaultDateWindow(mediaType);
+    setActivePreset(presetId);
+    setSpotlight(null);
+    setGenre(null);
+    setFromYear("");
+    setToYear("");
+    setLanguage(null);
+    setCertification(null);
+    setRuntime(null);
+
+    if (presetId === "latest") {
+      filters = {
+        sort_by: "popularity.desc",
+        [`${dateKey}.gte`]: oneYearAgo,
+        [`${dateKey}.lte`]: today,
+      };
+      setSortby({ value: "popularity.desc", label: "Popularity Descending" });
+      setRating(null);
+      setVoteCount(null);
+    } else if (presetId === "acclaimed") {
+      filters = {
+        sort_by: "vote_average.desc",
+        "vote_average.gte": "8",
+        "vote_count.gte": "500",
+        [`${dateKey}.lte`]: today,
+      };
+      setSortby({ value: "vote_average.desc", label: "Rating Descending" });
+      setRating({ value: "8", label: "8+ ⭐ Excellent" });
+      setVoteCount({ value: "500", label: "500+ votes (Well-known)" });
+    } else if (presetId === "gems") {
+      filters = {
+        sort_by: "vote_average.desc",
+        "vote_average.gte": "7.4",
+        "vote_count.gte": "80",
+        "vote_count.lte": "800",
+        [`${dateKey}.lte`]: today,
+      };
+      setSortby({ value: "vote_average.desc", label: "Rating Descending" });
+      setRating({ value: "7", label: "7+ ⭐ Great" });
+      setVoteCount({ value: "100", label: "100+ votes (Some reviews)" });
+    } else if (presetId === "quick") {
+      const maxMin = mediaType === "tv" ? "35" : "100";
+      filters = {
+        sort_by: "popularity.desc",
+        "vote_count.gte": "100",
+        "with_runtime.lte": maxMin,
+        [`${dateKey}.lte`]: today,
+      };
+      setSortby({ value: "popularity.desc", label: "Popularity Descending" });
+      setRating(null);
+      setVoteCount({ value: "100", label: "100+ votes (Some reviews)" });
+    }
+    setActivePreset(null);
+    setSpotlight(null);
+    delete filters["vote_count.lte"];
+    setPageNum(1);
+    fetchInitialData();
+  };
+
+  const handleSurprisePick = () => {
+    const items = data?.results || [];
+    if (!items.length) return;
+    const pick = items[Math.floor(Math.random() * items.length)];
+    setSpotlight(pick);
+  };
+
   const onChange = (selectedItems, action) => {
     if (action.name === "sortby") {
+      const dateKey =
+        mediaType === "tv" ? "first_air_date" : "primary_release_date";
       setSortby(selectedItems);
       if (action.action !== "clear") {
         filters.sort_by = selectedItems.value;
+        if (!fromYear && selectedItems.value !== "popularity.desc") {
+          delete filters[`${dateKey}.gte`];
+        }
+        if (
+          (selectedItems.value === "vote_average.desc" ||
+            selectedItems.value === "vote_average.asc") &&
+          !voteCount
+        ) {
+          filters["vote_count.gte"] = 200;
+        } else if (!voteCount) {
+          delete filters["vote_count.gte"];
+        }
       } else {
         delete filters.sort_by;
+        if (!voteCount) {
+          delete filters["vote_count.gte"];
+        }
       }
     }
 
@@ -212,6 +334,11 @@ const Explore = () => {
       setVoteCount(selectedItems);
       if (action.action !== "clear") {
         filters["vote_count.gte"] = selectedItems.value;
+      } else if (
+        sortby?.value === "vote_average.desc" ||
+        sortby?.value === "vote_average.asc"
+      ) {
+        filters["vote_count.gte"] = 200;
       } else {
         delete filters["vote_count.gte"];
       }
@@ -300,6 +427,54 @@ const Explore = () => {
           <div className="pageTitle">
             {mediaType === "tv" ? "Explore TV Shows" : "Explore Movies"}
           </div>
+          <div className="quickPresetBar">
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "latest" ? "active" : ""}`}
+              onClick={() => applyPreset("latest")}
+            >
+              🔥 Latest Popular
+            </button>
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "acclaimed" ? "active" : ""}`}
+              onClick={() => applyPreset("acclaimed")}
+            >
+              🏆 Critically Acclaimed
+            </button>
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "gems" ? "active" : ""}`}
+              onClick={() => applyPreset("gems")}
+            >
+              💎 Hidden Gems
+            </button>
+            <button
+              type="button"
+              className={`presetChip ${activePreset === "quick" ? "active" : ""}`}
+              onClick={() => applyPreset("quick")}
+            >
+              ⚡ Quick Watch
+            </button>
+            {data?.results?.length > 0 && (
+              <button
+                type="button"
+                className="presetChip presetChip--surprise"
+                onClick={handleSurprisePick}
+              >
+                🎲 Surprise Pick
+              </button>
+            )}
+            {activePreset !== "latest" && (
+              <button
+                type="button"
+                className="presetChip presetChip--reset"
+                onClick={() => applyPreset("latest")}
+              >
+                ↺ Reset
+              </button>
+            )}
+          </div>
           <button
             className={`filterToggleBtn ${showFilters ? "active" : ""}`}
             onClick={() => setShowFilters(!showFilters)}
@@ -324,7 +499,7 @@ const Explore = () => {
               <Select
                 name="sortby"
                 value={sortby}
-                options={sortbyData}
+                options={getSortByData(mediaType)}
                 onChange={onChange}
                 isClearable={true}
                 placeholder="Sort By"
@@ -412,6 +587,47 @@ const Explore = () => {
           </div>
         </div>
         {loading && <Spinner initial={true} />}
+        {!loading && data?.total_results > 0 && (
+          <div className="exploreResultsMeta">
+            <span className="resultsCountPill">
+              {data.total_results.toLocaleString()}{" "}
+              {mediaType === "tv" ? "TV shows" : "movies"} matched
+            </span>
+          </div>
+        )}
+        {spotlight && (
+          <div className="exploreSpotlightCard">
+            <span className="spotlightTag">🎲 Tonight&apos;s Pick</span>
+            <h4>{spotlight.title || spotlight.name}</h4>
+            <div className="spotlightMeta">
+              <span>
+                {(spotlight.release_date || spotlight.first_air_date || "").slice(0, 4) ||
+                  "N/A"}
+              </span>
+              {spotlight.vote_average > 0 && (
+                <span className="gold">★ {spotlight.vote_average.toFixed(1)}</span>
+              )}
+            </div>
+            {spotlight.overview && (
+              <p className="spotlightOverview">{spotlight.overview}</p>
+            )}
+            <div className="spotlightBtns">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => navigate(`/${mediaType}/${spotlight.id}`)}
+              >
+                View Details
+              </button>
+              <button type="button" onClick={handleSurprisePick}>
+                ↻ Spin Again
+              </button>
+              <button type="button" onClick={() => setSpotlight(null)}>
+                ✕ Close
+              </button>
+            </div>
+          </div>
+        )}
         {!loading && (
           <>
             {data?.results?.length > 0 ? (
