@@ -81,7 +81,7 @@ graph TD
 
 <h2 align="center">🤖 Artificial Intelligence (AI) Integration</h2>
 
-Google Gemini API (using the `gemini-2.5-flash` model) is integrated into the application to power personalized insights and improve search accuracy:
+Google Gemini API (using the `gemini-3.5-flash-lite` model) is integrated into the application to power personalized insights and improve search accuracy:
 
 ### 1. Personal Taste Profiler (Profile Page)
 * **History Evaluation**: When a user requests insights, the app compiles the user's watch data from favorites, watchlists, and watched titles and sends it to the Gemini API.

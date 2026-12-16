@@ -74,7 +74,7 @@ const correctSpelling = async (query) => {
   }
 
   const model = genAI.getGenerativeModel({
-    model: "models/gemini-2.5-flash",
+    model: "models/gemini-3.5-flash-lite",
     generationConfig: {
       maxOutputTokens: 40,
       temperature: 0,
@@ -140,24 +140,50 @@ const correctSpelling = async (query) => {
 };
 
 const convertToTMDBParams = (geminiResponse) => {
-  const genreIds = geminiResponse.genres
+  const genreIds = (geminiResponse.genres || [])
     .map((genre) => GENRE_MAP[genre.toLowerCase()])
     .filter((id) => id);
 
-  return {
-    query: geminiResponse.keywords.join(" "),
-    with_genres: genreIds.join(","),
-    ...(geminiResponse.year && {
-      primary_release_date_gte: `${geminiResponse.year.start}-01-01`,
-      primary_release_date_lte: `${geminiResponse.year.end}-12-31`,
-    }),
+  const isTv = geminiResponse.mediaType === "tv";
+  const params = {
     sort_by:
       geminiResponse.sort === "rating"
         ? "vote_average.desc"
         : geminiResponse.sort === "date"
-          ? "primary_release_date.desc"
+          ? isTv
+            ? "first_air_date.desc"
+            : "primary_release_date.desc"
           : "popularity.desc",
   };
+
+  if (genreIds.length > 0) {
+    params.with_genres = genreIds.join("|");
+  }
+
+  if (geminiResponse.sort === "rating") {
+    params["vote_count.gte"] = 150;
+  }
+
+  if (geminiResponse.year?.start && geminiResponse.year?.end) {
+    if (isTv) {
+      params["first_air_date.gte"] = `${geminiResponse.year.start}-01-01`;
+      params["first_air_date.lte"] = `${geminiResponse.year.end}-12-31`;
+    } else {
+      params["primary_release_date.gte"] = `${geminiResponse.year.start}-01-01`;
+      params["primary_release_date.lte"] = `${geminiResponse.year.end}-12-31`;
+    }
+  }
+
+  if (!isTv) {
+    if (geminiResponse.maxRuntime) {
+      params["with_runtime.lte"] = geminiResponse.maxRuntime;
+    }
+    if (geminiResponse.minRuntime) {
+      params["with_runtime.gte"] = geminiResponse.minRuntime;
+    }
+  }
+
+  return params;
 };
 
 const extractSearchParams = async (query) => {
@@ -171,7 +197,7 @@ const extractSearchParams = async (query) => {
   }
 
   const model = genAI.getGenerativeModel({
-    model: "models/gemini-2.5-flash",
+    model: "models/gemini-3.5-flash-lite",
     safetySettings: [
       {
         category: "HARM_CATEGORY_HARASSMENT",
@@ -181,7 +207,7 @@ const extractSearchParams = async (query) => {
   });
 
   const prompt = `
-    Analyze this movie/TV search query: "${query}"
+    Analyze this movie/TV search query (fix any typos mentally): "${query}"
     Return a JSON object with these exact fields:
     {
       "mediaType": either "movie" or "tv" or "all",
@@ -189,10 +215,12 @@ const extractSearchParams = async (query) => {
       "genres": array of genre names from [action, adventure, animation, comedy, crime, documentary, drama, family, fantasy, history, horror, music, mystery, romance, science fiction, thriller, war, western],
       "sort": either "popularity", "rating", or "date",
       "keywords": array of relevant search terms,
+      "maxRuntime": null or integer minutes if user wants short/shorter movies (e.g. 105),
+      "minRuntime": null or integer minutes if user wants long/epic movies (e.g. 140),
       "isSimilarity": true if the query is asking for similar movies/TV shows (e.g., "like", "similar to"),
-      "similarTitles": array of titles mentioned after "like" or "similar to" (empty if not similarity),
-      "person": the name of the person (director, actor, etc.) if the query is about their movies/TV shows (e.g., "Christopher Nolan movies", "movies by Tarantino") or null,
-      "role": "director", "actor", or "producer" if person is set, based on context (e.g., "starring X" = actor, "movies by X" = director)
+      "similarTitles": array of clean titles mentioned after "like" or "similar to" without modifiers (empty if not similarity),
+      "person": full name of the person (director, actor, etc.) if the query is about their movies/TV shows or null,
+      "role": "director", "actor", or "producer" if person is set
     }
     
     For example: "action movies from 2020" would return:
@@ -308,7 +336,7 @@ const generateActorTimeline = async (actorName, biography, credits) => {
   }
 
   const model = genAI.getGenerativeModel({
-    model: "models/gemini-2.5-flash",
+    model: "models/gemini-3.5-flash-lite",
     safetySettings: [
       {
         category: "HARM_CATEGORY_HARASSMENT",
@@ -470,7 +498,7 @@ const generateUserInsights = async (summary) => {
   }
 
   const model = genAI.getGenerativeModel({
-    model: "models/gemini-2.5-flash",
+    model: "models/gemini-3.5-flash-lite",
     generationConfig: {
       responseMimeType: "application/json",
       maxOutputTokens: 550,

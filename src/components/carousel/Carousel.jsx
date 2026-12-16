@@ -76,7 +76,7 @@ const Carousel = ({
               {data.map((item) => {
                 return (
                   <MovieCard
-                    key={item.id}
+                    key={`${item.media_type || endpoint}-${item.id}`}
                     data={item}
                     mediaType={item.media_type || endpoint}
                     showWatchedDate={showWatchedDate}

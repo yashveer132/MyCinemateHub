@@ -1,5 +1,7 @@
 .movieComparison {
   padding: 100px 0 20px 0;
+  width: 100%;
+  overflow-x: hidden;
 
   .pageTitle {
     text-align: center;
@@ -98,7 +100,11 @@
       gap: 0;
 
       @media (max-width: 968px) {
-        padding: 25px;
+        padding: 22px;
+      }
+
+      @media (max-width: 640px) {
+        padding: 16px;
       }
 
       &:hover {
@@ -285,7 +291,7 @@
 
       .infoGrid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
         gap: 15px;
         margin-bottom: 20px;
 
@@ -656,6 +662,11 @@
       border-radius: 12px;
       border: 1px solid rgba(255, 255, 255, 0.08);
 
+      @media (max-width: 640px) {
+        padding: 16px 12px;
+        margin-bottom: 24px;
+      }
+
       h4 {
         color: white;
         font-size: 1.2rem;
@@ -743,8 +754,9 @@
 
         .barLegend {
           display: flex;
+          flex-wrap: wrap;
           justify-content: center;
-          gap: 30px;
+          gap: 12px 24px;
           margin-top: 20px;
           padding-top: 20px;
           border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -786,7 +798,7 @@
 
     .metricsGrid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
       gap: 20px;
 
       .metricCard {
@@ -839,6 +851,11 @@
     gap: 10px;
     margin-bottom: 20px;
 
+    @media (max-width: 480px) {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
     input {
       flex: 1;
       max-width: 400px;
@@ -849,6 +866,10 @@
       color: white;
       font-size: 1rem;
       transition: all 0.3s ease;
+
+      @media (max-width: 480px) {
+        max-width: 100%;
+      }
 
       &:focus {
         outline: none;
@@ -892,8 +913,8 @@
 
   .searchResults {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr));
+    gap: 14px;
     margin-bottom: 30px;
 
     .searchResultItem {

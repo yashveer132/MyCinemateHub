@@ -25,7 +25,7 @@ class PlaylistStorage {
       };
 
       const existingIndex = playlists.findIndex(
-        (p) => p.name === playlist.name
+        (p) => p.name.toLowerCase() === playlist.name.toLowerCase()
       );
       if (existingIndex >= 0) {
         playlist.id = playlists[existingIndex].id;

@@ -321,43 +321,65 @@ export const getSimilarityResults = async (titles, mediaType) => {
     const allResults = [];
     for (const title of titles) {
       let item = null;
-      let searchEndpoint = mediaType === "tv" ? "/search/tv" : "/search/movie";
-      let searchData = await fetchDataFromApi(searchEndpoint, {
-        query: title,
-        page: 1,
-      });
-      if (searchData?.results?.length > 0) {
-        item = searchData.results[0];
+      let foundType = mediaType === "tv" ? "tv" : "movie";
+
+      if (mediaType === "mixed") {
+        const multiData = await fetchDataFromApi("/search/multi", {
+          query: title,
+          page: 1,
+        });
+        const match = (multiData?.results || []).find(
+          (r) => r.media_type === "movie" || r.media_type === "tv",
+        );
+        if (match) {
+          item = match;
+          foundType = match.media_type;
+        }
       } else {
-        searchEndpoint = mediaType === "tv" ? "/search/movie" : "/search/tv";
-        searchData = await fetchDataFromApi(searchEndpoint, {
+        let searchEndpoint = mediaType === "tv" ? "/search/tv" : "/search/movie";
+        let searchData = await fetchDataFromApi(searchEndpoint, {
           query: title,
           page: 1,
         });
         if (searchData?.results?.length > 0) {
           item = searchData.results[0];
+        } else {
+          foundType = mediaType === "tv" ? "movie" : "tv";
+          searchEndpoint = foundType === "tv" ? "/search/tv" : "/search/movie";
+          searchData = await fetchDataFromApi(searchEndpoint, {
+            query: title,
+            page: 1,
+          });
+          if (searchData?.results?.length > 0) {
+            item = searchData.results[0];
+          }
         }
       }
+
       if (item) {
         const recEndpoint =
-          item.media_type === "tv"
+          foundType === "tv"
             ? `/tv/${item.id}/recommendations`
             : `/movie/${item.id}/recommendations`;
         const recData = await fetchDataFromApi(recEndpoint, { page: 1 });
         if (recData?.results) {
-          const filtered = recData.results.filter(
-            (r) =>
-              r.media_type === mediaType ||
-              (!r.media_type && mediaType === "movie"),
-          );
-          allResults.push(...filtered);
+          const normalized = recData.results
+            .map((r) => ({ ...r, media_type: r.media_type || foundType }))
+            .filter(
+              (r) =>
+                mediaType === "mixed" ||
+                r.media_type === mediaType,
+            );
+          allResults.push(...normalized);
         }
       }
     }
     const unique = allResults
       .filter(
         (item, index, self) =>
-          self.findIndex((i) => i.id === item.id) === index,
+          self.findIndex(
+            (i) => i.id === item.id && i.media_type === item.media_type,
+          ) === index,
       )
       .slice(0, 20);
     return { results: unique, total_results: unique.length };
@@ -382,7 +404,9 @@ export const getMoviesByPerson = async (personName, mediaType, sort, role) => {
       sort === "rating"
         ? "vote_average.desc"
         : sort === "date"
-          ? "primary_release_date.desc"
+          ? mediaType === "tv"
+            ? "first_air_date.desc"
+            : "primary_release_date.desc"
           : "popularity.desc";
     const params = {
       sort_by: sortBy,

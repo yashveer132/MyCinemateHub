@@ -1,107 +1,179 @@
 import { fetchDataFromApi } from "./api";
+import { extractSearchParams } from "./gemini";
 
-// ============================================================================
-// COMPREHENSIVE KEYWORD MAPPINGS FOR SMART PLAYLIST PARSING
-// ============================================================================
-
-// MOOD & THEME KEYWORDS - Maps abstract concepts to TMDB keywords/filters
 export const MOOD_KEYWORDS = {
-  // Emotional moods
-  "feel-good": { keywords: ["inspirational", "uplifting", "heartwarming"], genres: [35, 10749] },
-  "uplifting": { keywords: ["inspirational", "hope", "triumph"], genres: [18] },
-  "emotional": { keywords: ["emotional", "tearjerker", "touching"], genres: [18] },
-  "heartwarming": { keywords: ["heartwarming", "feel good"], genres: [10751, 10749] },
-  "dark": { keywords: ["dark", "bleak", "noir"], genres: [53, 27, 80] },
-  "intense": { keywords: ["intense", "gripping", "powerful"], genres: [53, 18] },
-  "lighthearted": { keywords: ["light", "fun"], genres: [35, 10749] },
-  "cozy": { keywords: ["comfort", "warm"], genres: [10749, 35] },
-  
-  // Intellectual/Cerebral
-  "thought-provoking": { keywords: ["philosophical", "existential"], genres: [878, 18] },
-  "mind-bending": { keywords: ["mind bender", "plot twist", "nonlinear"], genres: [878, 9648] },
-  "psychological": { keywords: ["psychological", "mental"], genres: [53, 27] },
-  "philosophical": { keywords: ["philosophy", "existential"], genres: [18, 878] },
-  
-  // Pacing/Style
-  "slow-burn": { keywords: ["slow burn", "atmospheric"], genres: [18, 53] },
-  "fast-paced": { keywords: ["fast paced"], genres: [28, 53] },
-  "suspenseful": { keywords: ["suspense", "tension"], genres: [53] },
-  "atmospheric": { keywords: ["atmospheric", "moody"], genres: [27, 53] },
-  
-  // Visual/Technical
-  "visually-stunning": { keywords: ["visually stunning", "beautiful"], voteAvgMin: 7.5 },
-  "cinematic": { keywords: ["cinematic", "epic"], voteAvgMin: 7.0 },
-  "stylish": { keywords: ["stylish", "visual"], voteAvgMin: 7.0 },
+  "feel-good": {
+    keywords: ["inspirational", "uplifting", "heartwarming"],
+    movieGenres: [35, 10751],
+    tvGenres: [35, 10751],
+  },
+  uplifting: {
+    keywords: ["inspirational", "hope", "triumph"],
+    movieGenres: [18],
+    tvGenres: [18],
+  },
+  emotional: {
+    keywords: ["emotional", "tearjerker", "touching"],
+    movieGenres: [18],
+    tvGenres: [18],
+  },
+  heartwarming: {
+    keywords: ["heartwarming", "feel good"],
+    movieGenres: [10751, 10749],
+    tvGenres: [10751, 35],
+  },
+  dark: {
+    keywords: ["dark", "bleak", "noir"],
+    movieGenres: [53, 80, 9648],
+    tvGenres: [80, 9648, 18],
+  },
+  intense: {
+    keywords: ["intense", "gripping", "powerful"],
+    movieGenres: [53, 18],
+    tvGenres: [80, 18],
+  },
+  lighthearted: {
+    keywords: ["light", "fun"],
+    movieGenres: [35, 10749],
+    tvGenres: [35],
+  },
+  cozy: {
+    keywords: ["comfort", "warm"],
+    movieGenres: [10749, 35],
+    tvGenres: [35, 10751],
+  },
+  "thought-provoking": {
+    keywords: ["philosophical", "existential"],
+    movieGenres: [878, 18],
+    tvGenres: [10765, 18],
+  },
+  "mind-bending": {
+    keywords: ["mind bender", "plot twist", "nonlinear"],
+    movieGenres: [878, 9648, 53],
+    tvGenres: [10765, 9648],
+  },
+  psychological: {
+    keywords: ["psychological", "mental"],
+    movieGenres: [53, 9648],
+    tvGenres: [9648, 18],
+  },
+  philosophical: {
+    keywords: ["philosophy", "existential"],
+    movieGenres: [18, 878],
+    tvGenres: [18, 10765],
+  },
+  "slow-burn": {
+    keywords: ["slow burn", "atmospheric"],
+    movieGenres: [18, 53],
+    tvGenres: [18, 9648],
+  },
+  "fast-paced": {
+    keywords: ["fast paced"],
+    movieGenres: [28, 53],
+    tvGenres: [10759, 80],
+  },
+  suspenseful: {
+    keywords: ["suspense", "tension"],
+    movieGenres: [53, 9648],
+    tvGenres: [9648, 80],
+  },
+  atmospheric: {
+    keywords: ["atmospheric", "moody"],
+    movieGenres: [27, 53],
+    tvGenres: [9648, 10765],
+  },
+  "visually-stunning": {
+    keywords: ["visually stunning", "beautiful"],
+    voteAvgMin: 7.5,
+  },
+  cinematic: { keywords: ["cinematic", "epic"], voteAvgMin: 7.0 },
+  stylish: { keywords: ["stylish", "visual"], voteAvgMin: 7.0 },
 };
 
-// QUALITY DESCRIPTORS - Heuristics for quality-based queries
 export const QUALITY_HEURISTICS = {
   "critically-acclaimed": {
-    vote_average_gte: 8.0,
-    vote_count_gte: 1000,
-    sort_by: "vote_average.desc"
+    "vote_average.gte": 8.0,
+    "vote_count.gte": 1000,
+    sort_by: "vote_average.desc",
   },
   "highly-rated": {
-    vote_average_gte: 7.5,
-    vote_count_gte: 500,
-    sort_by: "vote_average.desc"
+    "vote_average.gte": 7.5,
+    "vote_count.gte": 500,
+    sort_by: "vote_average.desc",
   },
   "hidden-gems": {
-    vote_average_gte: 7.5,
-    vote_average_lte: 9.0,
-    vote_count_gte: 50,
-    vote_count_lte: 500,
-    sort_by: "vote_average.desc"
+    "vote_average.gte": 7.4,
+    "vote_average.lte": 9.0,
+    "vote_count.gte": 80,
+    "vote_count.lte": 800,
+    sort_by: "vote_average.desc",
   },
-  "underrated": {
-    vote_average_gte: 7.5,
-    vote_count_gte: 50,
-    vote_count_lte: 1000,
-    sort_by: "vote_average.desc"
+  underrated: {
+    "vote_average.gte": 7.4,
+    "vote_count.gte": 80,
+    "vote_count.lte": 1200,
+    sort_by: "vote_average.desc",
   },
   "cult-classic": {
-    vote_average_gte: 7.0,
-    vote_count_gte: 100,
-    vote_count_lte: 2000,
-    // Additional filter: older than 10 years
-    primary_release_date_lte: new Date(Date.now() - 10 * 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+    "vote_average.gte": 7.0,
+    "vote_count.gte": 150,
+    "vote_count.lte": 2500,
+    isCultClassic: true,
+  },
+  "binge-worthy": {
+    "vote_average.gte": 7.8,
+    "vote_count.gte": 300,
+    sort_by: "vote_average.desc",
   },
   "award-winners": {
     keywords: ["oscar", "academy award", "golden globe", "cannes"],
-    vote_average_gte: 7.0,
-    sort_by: "vote_average.desc"
+    "vote_average.gte": 7.2,
+    "vote_count.gte": 500,
+    sort_by: "vote_average.desc",
   },
-  "popular": {
+  popular: {
     sort_by: "popularity.desc",
-    vote_count_gte: 100
-  }
+    "vote_count.gte": 100,
+  },
 };
 
-// RUNTIME KEYWORDS
 export const RUNTIME_KEYWORDS = {
-  "short": { with_runtime_lte: 90 },
-  "long": { with_runtime_gte: 150 },
-  "epic": { with_runtime_gte: 180 },
-  "quick": { with_runtime_lte: 100 },
-  "under-2-hours": { with_runtime_lte: 120 },
-  "over-2-hours": { with_runtime_gte: 120 },
+  short: { "with_runtime.lte": 95 },
+  long: { "with_runtime.gte": 145 },
+  epic: { "with_runtime.gte": 170 },
+  quick: { "with_runtime.lte": 100 },
+  "under-2-hours": { "with_runtime.lte": 120 },
+  "over-2-hours": { "with_runtime.gte": 120 },
 };
 
-// CERTIFICATION/CONTENT KEYWORDS
 export const CERTIFICATION_KEYWORDS = {
-  "family-friendly": { certification_country: "US", certification_lte: "PG" },
-  "kids": { certification_country: "US", certification_lte: "G" },
-  "mature": { certification_country: "US", certification_gte: "R" },
-  "adult": { certification_country: "US", certification: "R" },
+  "family-friendly": { certification_country: "US", "certification.lte": "PG" },
+  kids: { certification_country: "US", "certification.lte": "G" },
+  mature: { certification_country: "US", "certification.gte": "R" },
+  adult: { certification_country: "US", certification: "R" },
 };
 
-// LANGUAGE MAP (from original, expanded)
+export const STREAMING_PROVIDERS = {
+  netflix: { id: 8, label: "Netflix" },
+  "amazon prime": { id: 9, label: "Prime Video" },
+  prime: { id: 9, label: "Prime Video" },
+  "disney+": { id: 337, label: "Disney+" },
+  disney: { id: 337, label: "Disney+" },
+  max: { id: 1899, label: "Max" },
+  hbo: { id: 1899, label: "Max" },
+  "apple tv": { id: 350, label: "Apple TV+" },
+  apple: { id: 350, label: "Apple TV+" },
+  hulu: { id: 15, label: "Hulu" },
+};
+
 export const LANGUAGE_MAP = {
   korean: "ko",
   japanese: "ja",
+  anime: "ja",
   french: "fr",
   spanish: "es",
   hindi: "hi",
+  bollywood: "hi",
   tamil: "ta",
   telugu: "te",
   german: "de",
@@ -116,12 +188,11 @@ export const LANGUAGE_MAP = {
   vietnamese: "vi",
 };
 
-// GENRE KEYWORDS (Enhanced from original)
 export const GENRE_KEYWORDS = {
   28: ["action", "fight", "fighting", "warrior", "explosive", "combat", "battles"],
   12: ["adventure", "quest", "exploration", "journey", "expedition"],
   16: ["animation", "animated", "anime", "cartoon"],
-  35: ["comedy", "funny", "humor", "hilarious", "laugh", "laughs", "comedic"],
+  35: ["comedy", "funny", "humor", "hilarious", "laugh", "laughs", "comedic", "sitcom"],
   80: ["crime", "heist", "gangster", "mafia", "police", "detective", "noir"],
   99: ["documentary", "real life", "biography", "biopic", "true story"],
   18: ["drama", "sad", "emotional", "touching", "intense", "dramatic"],
@@ -130,7 +201,7 @@ export const GENRE_KEYWORDS = {
   36: ["history", "historical", "period", "era"],
   27: ["horror", "scary", "spooky", "ghost", "creepy", "slasher", "terror"],
   9648: ["mystery", "puzzle", "clue", "whodunit", "detective"],
-  10749: ["romance", "romantic", "love", "cozy", "relationship"],
+  10749: ["romance", "romantic", "love", "cozy", "relationship", "rom-com"],
   878: ["sci-fi", "scifi", "science fiction", "space", "alien", "future", "dystopian"],
   53: ["thriller", "suspense", "tension", "suspenseful"],
   10752: ["war", "battle", "military", "soldier"],
@@ -141,9 +212,9 @@ export const TV_GENRE_KEYWORDS = {
   10759: ["action", "adventure", "quest"],
   16: ["animation", "animated", "anime", "cartoon"],
   35: ["comedy", "funny", "humor", "sitcom"],
-  80: ["crime", "police", "heist", "detective"],
-  99: ["documentary"],
-  18: ["drama", "sad", "emotional"],
+  80: ["crime", "police", "heist", "detective", "true crime"],
+  99: ["documentary", "docuseries"],
+  18: ["drama", "sad", "emotional", "prestige"],
   10751: ["family", "kids"],
   10762: ["kids", "children"],
   9648: ["mystery", "whodunit"],
@@ -151,54 +222,180 @@ export const TV_GENRE_KEYWORDS = {
   10768: ["war", "politics", "political"],
 };
 
-// ============================================================================
-// PRODUCTION COMPANIES (for studio-based queries)
-// ============================================================================
 export const PRODUCTION_COMPANIES = {
-  "a24": 41077,
-  "pixar": 3,
-  "marvel": 420,
-  "disney": 2,
-  "warner": 174,
+  a24: 41077,
+  pixar: 3,
+  marvel: 420,
+  disney: 2,
   "warner bros": 174,
-  "universal": 33,
-  "paramount": 4,
-  "sony": 34,
-  "fox": 25,
-  "dreamworks": 521,
-  "blumhouse": 3172,
-  "netflix": 213,
-  "hbo": 3268,
-  "apple": 2552,
-  "amazon": 11073,
+  warner: 174,
+  universal: 33,
+  paramount: 4,
+  sony: 34,
+  fox: 25,
+  dreamworks: 521,
+  blumhouse: 3172,
+  netflix: 213,
+  hbo: 3268,
+  apple: 2552,
+  amazon: 11073,
 };
 
-// ============================================================================
-// CREW ROLE DETECTION
-// ============================================================================
 export const CREW_ROLES = {
-  "directed": "director",
-  "director": "director",
-  "cinematography": "director of photography",
-  "cinematographer": "director of photography",
+  directed: "director",
+  director: "director",
+  cinematography: "director of photography",
+  cinematographer: "director of photography",
   "shot by": "director of photography",
   "music by": "original music composer",
-  "composer": "original music composer",
-  "soundtrack": "original music composer",
+  composer: "original music composer",
+  soundtrack: "original music composer",
   "written by": "screenplay",
-  "writer": "screenplay",
-  "produced": "producer",
-  "producer": "producer",
+  writer: "screenplay",
+  produced: "producer",
+  producer: "producer",
 };
 
-// ============================================================================
-// MAIN PARSING FUNCTION
-// ============================================================================
-export const parseSmartQuery = async (query) => {
-  const lowerQ = query.toLowerCase().trim();
-  
-  const result = {
+export const LIVE_ONLINE_PLAYLISTS = [
+  {
+    id: "trending_all_week",
+    title: "Trending This Week (Movies & TV)",
+    subtitle: "Live global popularity",
+    endpoint: "/trending/all/week",
+    mediaType: "mixed",
+    badge: "LIVE",
+  },
+  {
+    id: "now_playing_movies",
+    title: "Now Playing in Theaters",
+    subtitle: "Current box office releases",
+    endpoint: "/movie/now_playing",
     mediaType: "movie",
+    badge: "THEATERS",
+  },
+  {
+    id: "on_air_tv",
+    title: "On Air TV Tonight",
+    subtitle: "Currently airing episodes",
+    endpoint: "/tv/on_the_air",
+    mediaType: "tv",
+    badge: "ON AIR",
+  },
+  {
+    id: "top_rated_movies",
+    title: "Top Rated Movies of All Time",
+    subtitle: "Highest TMDB user scores",
+    endpoint: "/movie/top_rated",
+    mediaType: "movie",
+    badge: "CLASSICS",
+  },
+  {
+    id: "top_rated_tv",
+    title: "Top Rated TV Series",
+    subtitle: "Greatest shows ever made",
+    endpoint: "/tv/top_rated",
+    mediaType: "tv",
+    badge: "PRESTIGE",
+  },
+  {
+    id: "upcoming_movies",
+    title: "Upcoming & Anticipated",
+    subtitle: "Coming soon to theaters",
+    endpoint: "/movie/upcoming",
+    mediaType: "movie",
+    badge: "SOON",
+  },
+];
+
+export const PREBUILT_PLAYLISTS = {
+  movie: [
+    {
+      id: "prebuilt_m_mindbend",
+      title: "Mind-Bending Sci-Fi",
+      query: "mind-bending sci-fi movies",
+      tag: "Sci-Fi",
+    },
+    {
+      id: "prebuilt_m_90min",
+      title: "90-Minute Quick Watches",
+      query: "short highly rated movies under 95 minutes",
+      tag: "Quick",
+    },
+    {
+      id: "prebuilt_m_gems",
+      title: "Hidden Gems (7.4+)",
+      query: "hidden gems movies",
+      tag: "Underrated",
+    },
+    {
+      id: "prebuilt_m_korean",
+      title: "Korean Thriller Night",
+      query: "korean thriller movies",
+      tag: "International",
+    },
+    {
+      id: "prebuilt_m_cozy",
+      title: "Weekend Comfort Movies",
+      query: "feel-good cozy comedy movies",
+      tag: "Comfort",
+    },
+    {
+      id: "prebuilt_m_a24",
+      title: "A24 Indie Essentials",
+      query: "A24 critically acclaimed movies",
+      tag: "Studio",
+    },
+  ],
+  tv: [
+    {
+      id: "prebuilt_t_mini",
+      title: "Bingeable Mini-Series",
+      query: "binge-worthy mini-series shows",
+      tag: "Limited",
+    },
+    {
+      id: "prebuilt_t_prestige",
+      title: "Prestige Crime & Drama",
+      query: "critically acclaimed crime drama series",
+      tag: "Prestige",
+    },
+    {
+      id: "prebuilt_t_sitcom",
+      title: "Comfort Sitcoms",
+      query: "feel-good comedy sitcom series",
+      tag: "Comfort",
+    },
+    {
+      id: "prebuilt_t_scifi",
+      title: "Mind-Bending Sci-Fi Series",
+      query: "mind-bending sci-fi mystery series",
+      tag: "Mystery",
+    },
+    {
+      id: "prebuilt_t_anime",
+      title: "Top Japanese Anime Series",
+      query: "top anime series",
+      tag: "Anime",
+    },
+    {
+      id: "prebuilt_t_heist",
+      title: "Shows Like Money Heist",
+      query: "shows like money heist",
+      tag: "Heist",
+    },
+  ],
+};
+
+export const parseSmartQuery = async (query, mixerOptions = {}) => {
+  const lowerQ = (query || "").toLowerCase().trim();
+
+  const result = {
+    mediaType:
+      mixerOptions.mediaType && mixerOptions.mediaType !== "mixed"
+        ? mixerOptions.mediaType
+        : "movie",
+    explicitMediaType: false,
+    isMixed: mixerOptions.mediaType === "mixed",
     isSimilarity: false,
     similarTitles: [],
     person: null,
@@ -208,71 +405,69 @@ export const parseSmartQuery = async (query) => {
     negativeKeywords: [],
     company: null,
     collection: null,
-    complexQuery: false
+    complexQuery: false,
+    hasDeterministicIntent: false,
   };
 
-  // =========================================================================
-  // 1. MEDIA TYPE DETECTION
-  // =========================================================================
-  if (
-    lowerQ.includes("tv show") ||
-    lowerQ.includes("tv series") ||
-    lowerQ.includes("show") ||
-    lowerQ.includes("series") ||
-    lowerQ.includes("episode")
-  ) {
+  const mentionsMovie = /\b(movies?|films?|mvoes?|movi|flicks?)\b/i.test(lowerQ);
+  const mentionsTv = /\b(tv\s*shows?|tv\s*series|shows?|series|sitcoms?|anime|episodes?)\b/i.test(lowerQ);
+
+  if (mentionsTv && !mentionsMovie) {
     result.mediaType = "tv";
+    result.explicitMediaType = true;
+  } else if (mentionsMovie && !mentionsTv) {
+    result.mediaType = "movie";
+    result.explicitMediaType = true;
   }
 
-  // =========================================================================
-  // 2. SIMILARITY SEARCH (movies like X)
-  // =========================================================================
-  const similarityRegex = /(?:movies?|shows?|series)?\s*(?:like|similar to|recommendations for)\s+(.+)/i;
-  const simMatch = query.match(similarityRegex);
+  const similarityRegex =
+    /(?:movies?|films?|shows?|series)?\s*(?:like|liek|similar to|recommendations for)\s+(.+)/i;
+  const simMatch = (query || "").match(similarityRegex);
   if (simMatch && simMatch[1]) {
-    result.isSimilarity = true;
-    result.similarTitles = [simMatch[1].trim()];
-    return result;
+    const cleanTitle = simMatch[1]
+      .replace(/\b(?:but|and)\s+(?:shorter|longer|faster|newer|older|better|not\s+.+|without\s+.+)$/i, "")
+      .trim();
+    if (cleanTitle) {
+      result.isSimilarity = true;
+      result.similarTitles = [cleanTitle];
+      result.hasDeterministicIntent = true;
+      if (/\b(?:shorter|quick|under\s+\d+)\b/i.test(lowerQ)) {
+        result.tmdbParams["with_runtime.lte"] = 110;
+      }
+      return result;
+    }
   }
 
-  // =========================================================================
-  // 3. NOT CONDITIONS (negative filtering)
-  // =========================================================================
-  const notRegex = /\b(?:but not|without|not|no|exclude)\s+([a-z]+(?:\s+[a-z]+)*)/gi;
+  const notRegex =
+    /\b(?:but not|without|not|no|exclude)\s+([a-z]+(?:\s+[a-z]+)*)/gi;
   let notMatch;
   while ((notMatch = notRegex.exec(lowerQ)) !== null) {
-    const negTerm = notMatch[1].trim();
-    result.negativeKeywords.push(negTerm);
+    result.negativeKeywords.push(notMatch[1].trim());
   }
 
-  // =========================================================================
-  // 4. PERSON SEARCH (actors, directors, crew)
-  // =========================================================================
   let personName = null;
   let detectedRole = null;
-  
-  // Check for crew roles
+
   for (const [keyword, role] of Object.entries(CREW_ROLES)) {
     const regex = new RegExp(`\\b${keyword}\\s+by\\s+([a-zA-Z\\s]+)`, "i");
-    const match = query.match(regex);
+    const match = (query || "").match(regex);
     if (match && match[1]) {
       personName = match[1].trim();
       detectedRole = role;
       break;
     }
   }
-  
-  // Fallback to general person search
+
   if (!personName) {
     const byRegex = /(?:directed by|starring|by|with|featuring)\s+([a-zA-Z\s]+)/i;
     const moviesByRegex = /\b([a-zA-Z\s]+?)\s+(?:movies|shows|films|series)\b/i;
-    
-    const byMatch = query.match(byRegex);
-    const moviesByMatch = query.match(moviesByRegex);
-    
+
+    const byMatch = (query || "").match(byRegex);
+    const moviesByMatch = (query || "").match(moviesByRegex);
+
     if (byMatch && byMatch[1]) {
       personName = byMatch[1].trim();
-      detectedRole = "director"; // Default assumption
+      detectedRole = "director";
     } else if (
       moviesByMatch &&
       moviesByMatch[1] &&
@@ -293,16 +488,14 @@ export const parseSmartQuery = async (query) => {
         result.person = searchRes.results[0].name;
         result.personId = searchRes.results[0].id;
         result.crewRole = detectedRole;
+        result.hasDeterministicIntent = true;
         return result;
       }
-    } catch (e) {
-      console.warn("Error searching person:", e);
+    } catch {
+      // continue deterministic parsing
     }
   }
 
-  // =========================================================================
-  // 5. PRODUCTION COMPANY DETECTION
-  // =========================================================================
   for (const [companyName, companyId] of Object.entries(PRODUCTION_COMPANIES)) {
     if (lowerQ.includes(companyName)) {
       result.company = companyId;
@@ -311,26 +504,67 @@ export const parseSmartQuery = async (query) => {
     }
   }
 
-  // =========================================================================
-  // 6. QUALITY HEURISTICS
-  // =========================================================================
+  for (const [providerKey, prov] of Object.entries(STREAMING_PROVIDERS)) {
+    if (lowerQ.includes(providerKey)) {
+      result.tmdbParams.with_watch_providers = prov.id;
+      result.tmdbParams.watch_region = "US";
+      break;
+    }
+  }
+
+  if (mixerOptions.providerId) {
+    result.tmdbParams.with_watch_providers = mixerOptions.providerId;
+    result.tmdbParams.watch_region = "US";
+  }
+
   for (const [quality, filters] of Object.entries(QUALITY_HEURISTICS)) {
     const qualityWords = quality.split("-");
-    if (qualityWords.every(word => lowerQ.includes(word))) {
-      Object.assign(result.tmdbParams, filters);
+    if (qualityWords.every((word) => lowerQ.includes(word))) {
+      const { isCultClassic, ...tmdbFilters } = filters;
+      delete tmdbFilters.keywords;
+      Object.assign(result.tmdbParams, tmdbFilters);
+      if (isCultClassic) {
+        const tenYearsAgo = new Date(
+          Date.now() - 10 * 365 * 24 * 60 * 60 * 1000,
+        )
+          .toISOString()
+          .split("T")[0];
+        if (result.mediaType === "tv") {
+          result.tmdbParams["first_air_date.lte"] = tenYearsAgo;
+        } else {
+          result.tmdbParams["primary_release_date.lte"] = tenYearsAgo;
+        }
+      }
       result.complexQuery = true;
       break;
     }
   }
 
-  // =========================================================================
-  // 7. MOOD & THEME DETECTION
-  // =========================================================================
+  if (result.mediaType === "tv") {
+    if (
+      lowerQ.includes("mini-series") ||
+      lowerQ.includes("miniseries") ||
+      lowerQ.includes("limited series")
+    ) {
+      result.tmdbParams.with_type = 2;
+    }
+    if (lowerQ.includes("ended") || lowerQ.includes("completed")) {
+      result.tmdbParams.with_status = 3;
+    }
+  }
+
+  const moodSource = mixerOptions.mood || null;
   for (const [mood, data] of Object.entries(MOOD_KEYWORDS)) {
-    if (lowerQ.includes(mood.replace(/-/g, " "))) {
+    const matchesMood =
+      (moodSource && mood === moodSource) ||
+      lowerQ.includes(mood.replace(/-/g, " ")) ||
+      lowerQ.includes(mood);
+    if (matchesMood) {
       if (data.keywords) result.keywords.push(...data.keywords);
-      if (data.genres && !result.tmdbParams.with_genres) {
-        result.tmdbParams.with_genres = data.genres.join(",");
+      const moodGenres =
+        result.mediaType === "tv" ? data.tvGenres : data.movieGenres;
+      if (moodGenres && !result.tmdbParams.with_genres) {
+        result.tmdbParams.with_genres = moodGenres.join("|");
       }
       if (data.voteAvgMin) {
         result.tmdbParams["vote_average.gte"] = data.voteAvgMin;
@@ -339,45 +573,47 @@ export const parseSmartQuery = async (query) => {
     }
   }
 
-  // =========================================================================
-  // 8. GENRE DETECTION
-  // =========================================================================
   const detectedGenres = [];
-  const genreMapToUse = result.mediaType === "tv" ? TV_GENRE_KEYWORDS : GENRE_KEYWORDS;
-  
+  const genreMapToUse =
+    result.mediaType === "tv" ? TV_GENRE_KEYWORDS : GENRE_KEYWORDS;
+
   for (const [id, keywords] of Object.entries(genreMapToUse)) {
-    if (keywords.some(kw => lowerQ.includes(kw))) {
+    if (keywords.some((kw) => lowerQ.includes(kw))) {
       detectedGenres.push(id);
     }
   }
-  
+
   if (detectedGenres.length > 0 && !result.tmdbParams.with_genres) {
     result.tmdbParams.with_genres = detectedGenres.join(",");
   }
 
-  // =========================================================================
-  // 9. RUNTIME DETECTION
-  // =========================================================================
   for (const [keyword, filter] of Object.entries(RUNTIME_KEYWORDS)) {
-    if (lowerQ.includes(keyword.replace(/-/g, " "))) {
+    if (lowerQ.includes(keyword.replace(/-/g, " ")) || lowerQ.includes(keyword)) {
       Object.assign(result.tmdbParams, filter);
       break;
     }
   }
-  
-  // Explicit runtime patterns
+
+  if (result.mediaType === "movie") {
+    if (mixerOptions.runtime === "short") {
+      result.tmdbParams["with_runtime.lte"] = 100;
+    } else if (mixerOptions.runtime === "medium") {
+      result.tmdbParams["with_runtime.gte"] = 100;
+      result.tmdbParams["with_runtime.lte"] = 140;
+    } else if (mixerOptions.runtime === "epic") {
+      result.tmdbParams["with_runtime.gte"] = 140;
+    }
+  }
+
   const runtimeMatch = lowerQ.match(/under\s+(\d+)\s*(?:min|minutes)/);
   if (runtimeMatch) {
-    result.tmdbParams.with_runtime_lte = parseInt(runtimeMatch[1]);
+    result.tmdbParams["with_runtime.lte"] = parseInt(runtimeMatch[1], 10);
   }
   const runtimeOverMatch = lowerQ.match(/over\s+(\d+)\s*(?:min|minutes)/);
   if (runtimeOverMatch) {
-    result.tmdbParams.with_runtime_gte = parseInt(runtimeOverMatch[1]);
+    result.tmdbParams["with_runtime.gte"] = parseInt(runtimeOverMatch[1], 10);
   }
 
-  // =========================================================================
-  // 10. CERTIFICATION/CONTENT RATING
-  // =========================================================================
   for (const [keyword, filter] of Object.entries(CERTIFICATION_KEYWORDS)) {
     if (lowerQ.includes(keyword.replace(/-/g, " "))) {
       Object.assign(result.tmdbParams, filter);
@@ -385,10 +621,7 @@ export const parseSmartQuery = async (query) => {
     }
   }
 
-  // =========================================================================
-  // 11. YEAR/DECADE DETECTION
-  // =========================================================================
-  const yearMatch = query.match(/\b(19|20)\d{2}\b/);
+  const yearMatch = (query || "").match(/\b(19|20)\d{2}\b/);
   if (yearMatch) {
     const yr = yearMatch[0];
     if (result.mediaType === "tv") {
@@ -398,18 +631,28 @@ export const parseSmartQuery = async (query) => {
     }
   }
 
-  const decadeMatch = query.match(/\b(19|20)?\d{1,2}s\b/);
-  if (decadeMatch) {
-    const decadeStr = decadeMatch[0];
-    const decadeNum = parseInt(decadeStr.replace("s", ""));
-    const startYear =
-      decadeNum < 100
-        ? decadeNum >= 70
-          ? 1900 + decadeNum
-          : 2000 + decadeNum
-        : decadeNum;
-    const endYear = startYear + 9;
-    
+  const decadeStr =
+    mixerOptions.era && mixerOptions.era !== "all"
+      ? mixerOptions.era
+      : (query || "").match(/\b(19|20)?\d{1,2}s\b/)?.[0];
+
+  if (decadeStr) {
+    let startYear;
+    let endYear;
+    if (decadeStr === "classic") {
+      startYear = 1950;
+      endYear = 1989;
+    } else {
+      const decadeNum = parseInt(decadeStr.replace("s", ""), 10);
+      startYear =
+        decadeNum < 100
+          ? decadeNum >= 70
+            ? 1900 + decadeNum
+            : 2000 + decadeNum
+          : decadeNum;
+      endYear = startYear + 9;
+    }
+
     if (result.mediaType === "movie") {
       result.tmdbParams["primary_release_date.gte"] = `${startYear}-01-01`;
       result.tmdbParams["primary_release_date.lte"] = `${endYear}-12-31`;
@@ -419,9 +662,6 @@ export const parseSmartQuery = async (query) => {
     }
   }
 
-  // =========================================================================
-  // 12. LANGUAGE DETECTION
-  // =========================================================================
   for (const [word, code] of Object.entries(LANGUAGE_MAP)) {
     if (lowerQ.includes(word)) {
       result.tmdbParams.with_original_language = code;
@@ -429,51 +669,130 @@ export const parseSmartQuery = async (query) => {
     }
   }
 
-  // =========================================================================
-  // 13. SORTING LOGIC
-  // =========================================================================
   if (!result.tmdbParams.sort_by) {
-    if (lowerQ.match(/best|top|highest rated|rating|imdb|award|oscar|academy|acclaimed/)) {
+    if (
+      lowerQ.match(
+        /best|top|highest\s*rated?|higehst\s*rates?|rated|rating|imdb|award|oscar|academy|acclaimed/,
+      )
+    ) {
       result.tmdbParams.sort_by = "vote_average.desc";
       if (!result.tmdbParams["vote_count.gte"]) {
-        result.tmdbParams["vote_count.gte"] = 100;
+        result.tmdbParams["vote_count.gte"] = 150;
       }
+      result.hasDeterministicIntent = true;
     } else if (lowerQ.match(/new|latest|recent/)) {
-      if (result.mediaType === "tv") {
-        result.tmdbParams.sort_by = "first_air_date.desc";
-      } else {
-        result.tmdbParams.sort_by = "release_date.desc";
-      }
+      result.tmdbParams.sort_by =
+        result.mediaType === "tv" ? "first_air_date.desc" : "release_date.desc";
+      result.hasDeterministicIntent = true;
     } else {
       result.tmdbParams.sort_by = "popularity.desc";
     }
   }
 
+  if (
+    result.company ||
+    result.tmdbParams.with_genres ||
+    result.tmdbParams.with_watch_providers ||
+    result.tmdbParams.with_original_language ||
+    result.tmdbParams.primary_release_year ||
+    result.tmdbParams.first_air_date_year ||
+    result.tmdbParams["primary_release_date.gte"] ||
+    result.tmdbParams["first_air_date.gte"] ||
+    result.tmdbParams["with_runtime.lte"] ||
+    result.tmdbParams["with_runtime.gte"] ||
+    result.tmdbParams.with_type ||
+    result.tmdbParams.with_status ||
+    result.complexQuery
+  ) {
+    result.hasDeterministicIntent = true;
+  }
+
   return result;
 };
 
-// ============================================================================
-// HELPER FUNCTIONS
-// ============================================================================
+const AI_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-// Check if a word is a common adjective that shouldn't be treated as a person name
+export const tryCachedAiFallback = async (query) => {
+  const trimmed = (query || "").trim();
+  if (!trimmed || !import.meta.env.VITE_GEMINI_API_KEY) return null;
+
+  const cacheKey = `cinemate_ai_query_cache_${trimmed.toLowerCase()}`;
+  try {
+    const raw = localStorage.getItem(cacheKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Date.now() - parsed.ts < AI_CACHE_TTL_MS && parsed.data) {
+        return parsed.data;
+      }
+    }
+  } catch {
+    // ignore cache errors
+  }
+
+  try {
+    const aiRes = await extractSearchParams(trimmed);
+    if (aiRes && !aiRes.fallback && aiRes.tmdbParams) {
+      try {
+        localStorage.setItem(
+          cacheKey,
+          JSON.stringify({ ts: Date.now(), data: aiRes }),
+        );
+      } catch {
+        // ignore quota errors
+      }
+      return aiRes;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
 const isCommonAdjective = (word) => {
   const commonWords = [
-    "top", "best", "new", "horror", "scifi", "sci-fi", "action", 
-    "comedy", "romance", "romantic", "thriller", "drama", "animated", 
-    "animation", "fantasy", "family", "korean", "japanese", "french", 
-    "spanish", "hindi", "great", "good", "classic", "old", "recent"
+    "top",
+    "best",
+    "new",
+    "horror",
+    "scifi",
+    "sci-fi",
+    "action",
+    "comedy",
+    "romance",
+    "romantic",
+    "thriller",
+    "drama",
+    "animated",
+    "animation",
+    "fantasy",
+    "family",
+    "korean",
+    "japanese",
+    "french",
+    "spanish",
+    "hindi",
+    "great",
+    "good",
+    "classic",
+    "old",
+    "recent",
+    "short",
+    "binge-worthy",
+    "critically",
+    "acclaimed",
+    "feel-good",
+    "mind-bending",
   ];
   return commonWords.includes(word);
 };
 
-// Apply negative filtering to genres
 export const applyNegativeFilters = (parsedResult) => {
   if (parsedResult.negativeKeywords.length === 0) return parsedResult;
-  
-  const genreMapToUse = parsedResult.mediaType === "tv" ? TV_GENRE_KEYWORDS : GENRE_KEYWORDS;
+
+  const genreMapToUse =
+    parsedResult.mediaType === "tv" ? TV_GENRE_KEYWORDS : GENRE_KEYWORDS;
   const excludedGenres = [];
-  
+
   for (const negKeyword of parsedResult.negativeKeywords) {
     for (const [genreId, keywords] of Object.entries(genreMapToUse)) {
       if (keywords.includes(negKeyword)) {
@@ -481,10 +800,10 @@ export const applyNegativeFilters = (parsedResult) => {
       }
     }
   }
-  
+
   if (excludedGenres.length > 0) {
     parsedResult.tmdbParams.without_genres = excludedGenres.join(",");
   }
-  
+
   return parsedResult;
 };
