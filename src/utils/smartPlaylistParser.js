@@ -459,13 +459,18 @@ export const parseSmartQuery = async (query, mixerOptions = {}) => {
   }
 
   if (!personName) {
-    const byRegex = /(?:directed by|starring|by|with|featuring)\s+([a-zA-Z\s]+)/i;
+    const actorRegex = /(?:starring|with|featuring)\s+([a-zA-Z\s]+)/i;
+    const byRegex = /(?:directed by|by)\s+([a-zA-Z\s]+)/i;
     const moviesByRegex = /\b([a-zA-Z\s]+?)\s+(?:movies|shows|films|series)\b/i;
 
+    const actorMatch = (query || "").match(actorRegex);
     const byMatch = (query || "").match(byRegex);
     const moviesByMatch = (query || "").match(moviesByRegex);
 
-    if (byMatch && byMatch[1]) {
+    if (actorMatch && actorMatch[1]) {
+      personName = actorMatch[1].trim();
+      detectedRole = "actor";
+    } else if (byMatch && byMatch[1]) {
       personName = byMatch[1].trim();
       detectedRole = "director";
     } else if (
@@ -492,7 +497,6 @@ export const parseSmartQuery = async (query, mixerOptions = {}) => {
         return result;
       }
     } catch {
-      // continue deterministic parsing
     }
   }
 
@@ -726,7 +730,6 @@ export const tryCachedAiFallback = async (query) => {
       }
     }
   } catch {
-    // ignore cache errors
   }
 
   try {
@@ -738,7 +741,6 @@ export const tryCachedAiFallback = async (query) => {
           JSON.stringify({ ts: Date.now(), data: aiRes }),
         );
       } catch {
-        // ignore quota errors
       }
       return aiRes;
     }

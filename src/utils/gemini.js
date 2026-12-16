@@ -15,6 +15,7 @@ if (!GEMINI_API_KEY) {
 
 const genAI = GEMINI_API_KEY ? new GoogleGenerativeAI(GEMINI_API_KEY) : null;
 const inFlightSpelling = new Map();
+const inFlightTimeline = new Map();
 
 export const GENRE_MAP = {
   action: 28,
@@ -110,7 +111,7 @@ const correctSpelling = async (query) => {
 
       try {
         localStorage.setItem(cacheKey, finalResult);
-      } catch (e) {}
+      } catch (e) { }
 
       return finalResult;
     } catch (error) {
@@ -331,8 +332,17 @@ const extractSearchParams = async (query) => {
 };
 
 const generateActorTimeline = async (actorName, biography, credits) => {
-  if (!geminiAvailable || !genAI) {
+  if (
+    !geminiAvailable ||
+    !genAI ||
+    Date.now() - lastErrorTime < ERROR_COOLDOWN
+  ) {
     return null;
+  }
+
+  const cacheKeyName = (actorName || "").trim().toLowerCase();
+  if (inFlightTimeline.has(cacheKeyName)) {
+    return inFlightTimeline.get(cacheKeyName);
   }
 
   const model = genAI.getGenerativeModel({
@@ -345,24 +355,38 @@ const generateActorTimeline = async (actorName, biography, credits) => {
     ],
   });
 
-  const sortedCast = [...(credits?.cast || [])].sort(
-    (a, b) => (b.popularity || 0) - (a.popularity || 0),
-  );
+  const allRaw = [
+    ...(credits?.cast || []).map((c) => ({ ...c, _role: c.character ? `as ${c.character}` : "Actor" })),
+    ...(credits?.crew || []).map((c) => ({ ...c, _role: c.job || "Crew" })),
+  ];
 
-  const popularItems = sortedCast.slice(0, 25);
+  const dedupedAll = [];
+  const seenAll = new Set();
+  allRaw.forEach((item) => {
+    const key = `${item.media_type || "movie"}_${item.id}`;
+    if (!seenAll.has(key)) {
+      seenAll.add(key);
+      dedupedAll.push(item);
+    }
+  });
 
-  const recentItems = [...(credits?.cast || [])]
+  const datedAll = dedupedAll
     .filter((item) => item.release_date || item.first_air_date)
     .sort((a, b) => {
       const dateA = new Date(a.release_date || a.first_air_date);
       const dateB = new Date(b.release_date || b.first_air_date);
-      return dateB - dateA;
-    })
-    .slice(0, 10);
+      return dateA - dateB;
+    });
+
+  const earliestItems = datedAll.slice(0, 4);
+  const recentItems = datedAll.slice(-8);
+  const popularItems = [...dedupedAll]
+    .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+    .slice(0, 20);
 
   const combinedCredits = [];
   const seenIds = new Set();
-  [...popularItems, ...recentItems].forEach((item) => {
+  [...earliestItems, ...popularItems, ...recentItems].forEach((item) => {
     const key = `${item.media_type || "movie"}_${item.id}`;
     if (!seenIds.has(key)) {
       seenIds.add(key);
@@ -370,122 +394,108 @@ const generateActorTimeline = async (actorName, biography, credits) => {
     }
   });
 
+  const validCreditsByLink = new Map();
   const creditsSummary = {
-    credits: combinedCredits.map((c) => ({
-      title: c.title || c.name,
-      media_type: c.media_type || "movie",
-      year:
-        c.release_date || c.first_air_date
-          ? new Date(c.release_date || c.first_air_date).getFullYear()
-          : null,
-      character: c.character,
-      popularity: c.popularity,
-      id: c.id,
-    })),
+    credits: combinedCredits.map((c) => {
+      const mt = c.media_type || "movie";
+      const dateStr = c.release_date || c.first_air_date;
+      const year = dateStr ? new Date(dateStr).getFullYear() : null;
+      const link = `/${mt}/${c.id}`;
+      if (year && !isNaN(year)) {
+        validCreditsByLink.set(link, { year, title: c.title || c.name });
+      }
+      return {
+        title: c.title || c.name,
+        media_type: mt,
+        year,
+        role: c._role,
+        popularity: c.popularity,
+        id: c.id,
+      };
+    }),
   };
 
   const prompt = `
-Generate a comprehensive, detailed career timeline for the actor "${actorName}".
-Use the provided biography and credits to create 15-20 key milestones.
-Include a mix of positive and negative moments, achievements, peaks, lows, and significant career events like debut roles, major breakthroughs, awards, genre shifts, collaborations, box office successes/failures, critical acclaim, controversies, comebacks, and recent works.
-Ensure to include milestones from the most recent years available in the credits, prioritizing the latest developments up to 2025/2026 if data is available.
+Generate a concise, accurate career timeline for "${actorName}" using ONLY the biography and Credits Summary below.
+Create 10-15 key milestones covering debut, breakthroughs, peak hits, critical acclaim, awards (if mentioned in biography), behind-the-scenes/directing transitions, and latest releases.
 
-CRITICAL INSTRUCTIONS FOR 100% DATA ACCURACY:
-1. ONLY reference releases and years that are explicitly listed in the Credits Summary. Do NOT hallucinate release years or movie associations.
-2. For "movie" or "tv" types, you MUST provide the link as "/movie/{id}" or "/tv/{id}" using the EXACT "id" and "media_type" from the Credits Summary.
-3. Every milestone year MUST match the year of the movie/tv show in the credits or biography exactly.
+STRICT ACCURACY RULES:
+1. ONLY cite titles, IDs, and release years from Credits Summary (or explicit facts in Biography). Never invent years or movies.
+2. For "movie" or "tv" types, "link" MUST be "/movie/{id}" or "/tv/{id}" from Credits Summary, and "year" MUST match that credit's exact "year".
+3. For non-credit milestones (e.g. "award"), set "link": null.
 
 Biography: "${biography || "No biography available"}"
 Credits Summary: ${JSON.stringify(creditsSummary)}
 
-Return ONLY a JSON array of objects with this exact structure, no additional text:
-[
-  {
-    "year": 1990,
-    "title": "Debut in Titanic",
-    "description": "First major role as Jack Dawson in Titanic, which became a blockbuster.",
-    "type": "movie",
-    "link": "/movie/597"
-  },
-  {
-    "year": 2016,
-    "title": "Oscar Win for Revenant",
-    "description": "Won Academy Award for Best Actor for The Revenant.",
-    "type": "award",
-    "link": null
-  },
-  {
-    "year": 2000,
-    "title": "Box Office Peak with Gladiator",
-    "description": "Starred in Gladiator, which grossed over $460 million worldwide.",
-    "type": "peak",
-    "link": "/movie/98"
-  },
-  {
-    "year": 1995,
-    "title": "Critical Low with Cutthroat Island",
-    "description": "Starred in Cutthroat Island, which was a major box office flop.",
-    "type": "low_point",
-    "link": "/movie/1408"
-  }
-]
-
-Types: "movie", "tv", "award", "milestone", "peak", "low_point", "achievement", "controversy", "comeback".
-For "movie" or "tv" types, provide the link as "/movie/{id}" or "/tv/{id}" using the ID from credits. For other types, use null.
-Ensure years are accurate based on credits. Prioritize including recent milestones from the latest years, ensuring coverage up to the most current data available.
-Sort chronologically by year.
-Generate unique, relevant milestones covering the full career spectrum, with emphasis on recent developments. Include both highs and lows for a complete picture.
-Return only the JSON array, nothing else.
+Return ONLY a JSON array:
+[{"year": 1997, "title": "...", "description": "...", "type": "movie|tv|award|milestone|peak|low_point|achievement|comeback", "link": "/movie/597"}]
 `;
 
-  try {
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    let text = response.text().trim();
-
-    const cleanedResponse = cleanJsonResponse(text);
-
-    let parsedResponse;
+  const promise = (async () => {
     try {
-      parsedResponse = JSON.parse(cleanedResponse);
-    } catch (parseError) {
-      const jsonStart = text.indexOf("[");
-      const jsonEnd = text.lastIndexOf("]") + 1;
-      if (jsonStart !== -1 && jsonEnd > jsonStart) {
-        const jsonText = text.substring(jsonStart, jsonEnd);
-        parsedResponse = JSON.parse(jsonText);
-      } else {
-        throw parseError;
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      const text = response.text().trim();
+      const cleanedResponse = cleanJsonResponse(text);
+
+      let parsedResponse;
+      try {
+        parsedResponse = JSON.parse(cleanedResponse);
+      } catch (parseError) {
+        const jsonStart = text.indexOf("[");
+        const jsonEnd = text.lastIndexOf("]") + 1;
+        if (jsonStart !== -1 && jsonEnd > jsonStart) {
+          parsedResponse = JSON.parse(text.substring(jsonStart, jsonEnd));
+        } else {
+          throw parseError;
+        }
       }
-    }
 
-    if (!Array.isArray(parsedResponse)) {
-      throw new Error("Invalid response structure");
-    }
+      if (!Array.isArray(parsedResponse)) {
+        throw new Error("Invalid response structure");
+      }
 
-    parsedResponse.sort((a, b) => (a.year || 0) - (b.year || 0));
+      const verified = parsedResponse
+        .map((m) => {
+          const item = { ...m };
+          if (item.link && validCreditsByLink.has(item.link)) {
+            item.year = validCreditsByLink.get(item.link).year;
+          } else if (item.link) {
+            item.link = null;
+          }
+          return item;
+        })
+        .filter((m) => m.year && m.title)
+        .sort((a, b) => Number(a.year) - Number(b.year));
 
-    return {
-      id: Date.now(),
-      milestones: parsedResponse,
-    };
-  } catch (error) {
-    if (
-      !error?.message?.includes("API key") &&
-      error?.status !== 403 &&
-      error?.status !== 400
-    ) {
-      console.error("Error generating actor timeline:", error);
+      return {
+        id: Date.now(),
+        milestones: verified,
+      };
+    } catch (error) {
+      lastErrorTime = Date.now();
+      if (
+        !error?.message?.includes("API key") &&
+        error?.status !== 403 &&
+        error?.status !== 400
+      ) {
+        console.error("Error generating actor timeline:", error);
+      }
+      if (
+        error?.message?.includes("API key") ||
+        error?.status === 403 ||
+        error?.status === 400
+      ) {
+        geminiAvailable = false;
+      }
+      return null;
+    } finally {
+      inFlightTimeline.delete(cacheKeyName);
     }
-    if (
-      error?.message?.includes("API key") ||
-      error?.status === 403 ||
-      error?.status === 400
-    ) {
-      geminiAvailable = false;
-    }
-    return null;
-  }
+  })();
+
+  inFlightTimeline.set(cacheKeyName, promise);
+  return promise;
 };
 
 const generateUserInsights = async (summary) => {
@@ -513,14 +523,14 @@ const generateUserInsights = async (summary) => {
 
 INPUT:
 ${JSON.stringify({
-  counts: summary.counts,
-  mediaSplit: summary.mediaSplit,
-  averageRating: summary.averageRating,
-  topGenres: summary.topGenresByName,
-  favorites: summary.favoritesSample,
-  watched: summary.watchedSample,
-  watchLater: summary.watchLaterSample,
-})}
+    counts: summary.counts,
+    mediaSplit: summary.mediaSplit,
+    averageRating: summary.averageRating,
+    topGenres: summary.topGenresByName,
+    favorites: summary.favoritesSample,
+    watched: summary.watchedSample,
+    watchLater: summary.watchLaterSample,
+  })}
 
 Return valid JSON matching this schema:
 {

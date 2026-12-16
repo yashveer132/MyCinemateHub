@@ -18,15 +18,27 @@ import Spinner from "../../components/spinner/Spinner";
 import avatar from "../../assets/avatar.png";
 import noResults from "../../assets/no-results.png";
 
+const mediaFocusData = [
+  { value: "all", label: "✨ All Stars" },
+  { value: "movie", label: "🎬 Movie Stars" },
+  { value: "tv", label: "📺 TV Stars" },
+];
+
+const acclaimData = [
+  { value: "all", label: "Any Rating" },
+  { value: "7.5", label: "★ 7.5+ Acclaimed" },
+  { value: "8.0", label: "★ 8.0+ Icons" },
+];
+
 const genderData = [
   { value: "all", label: "All Genders" },
   { value: "2", label: "Male" },
   { value: "1", label: "Female" },
-  { value: "0", label: "Not Specified" },
 ];
 
 const sortByData = [
-  { value: "popularity", label: "Popularity" },
+  { value: "popularity", label: "Most Popular" },
+  { value: "top_work", label: "★ Top Rated Work" },
   { value: "name_asc", label: "Name (A-Z)" },
   { value: "name_desc", label: "Name (Z-A)" },
 ];
@@ -34,6 +46,13 @@ const sortByData = [
 const SearchPeople = () => {
   const [data, setData] = useState(null);
   const [popularData, setPopularData] = useState(null);
+  const [trendingPeople, setTrendingPeople] = useState([]);
+  const [department, setDepartment] = useState("all");
+  const [mediaFocus, setMediaFocus] = useState("all");
+  const [minRating, setMinRating] = useState("all");
+  const [gender, setGender] = useState("all");
+  const [sortBy, setSortBy] = useState("popularity");
+  const [viewMode, setViewMode] = useState("carousel");
   const [pageNum, setPageNum] = useState(1);
   const [popularPageNum, setPopularPageNum] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -46,6 +65,7 @@ const SearchPeople = () => {
   const navigate = useNavigate();
   const searchInputRef = useRef(null);
   const suggestionsRef = useRef(null);
+  const carouselRef = useRef(null);
   const debounceTimer = useRef(null);
 
   useEffect(() => {
@@ -57,6 +77,15 @@ const SearchPeople = () => {
     } else {
       if (!popularData) {
         fetchPopularPeople();
+      }
+      if (trendingPeople.length === 0) {
+        fetchDataFromApi("/trending/person/week?page=1")
+          .then((res) => {
+            if (res?.results) {
+              setTrendingPeople(res.results.slice(0, 12));
+            }
+          })
+          .catch(() => { });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,7 +118,7 @@ const SearchPeople = () => {
     setSuggestionsLoading(true);
     try {
       const response = await fetchDataFromApi(
-        `/search/person?query=${searchQuery}&page=1`
+        `/search/person?query=${encodeURIComponent(searchQuery)}&page=1`
       );
       if (response && response.results) {
         setSuggestions(response.results.slice(0, 5));
@@ -219,9 +248,8 @@ const SearchPeople = () => {
 
   const handleSuggestionClick = useCallback(
     (person) => {
-      setQuery(person.name);
       setShowSuggestions(false);
-      navigate(`/searchPeople/${person.name}`);
+      navigate(`/person/${person.id}`);
     },
     [navigate]
   );
@@ -247,10 +275,63 @@ const SearchPeople = () => {
     ? data && pageNum <= (data?.total_pages || 0)
     : popularPageNum <= 10;
 
+  const availableDepartments = useMemo(() => {
+    if (!currentData?.results) return [];
+    const counts = new Map();
+    currentData.results.forEach((p) => {
+      const dept = p.known_for_department;
+      if (dept) counts.set(dept, (counts.get(dept) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .filter(([, count]) => count > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([dept]) => dept);
+  }, [currentData?.results]);
+
+  const getBestWorkRating = (person) => {
+    const works = person?.known_for || [];
+    return works.reduce((max, w) => Math.max(max, w.vote_average || 0), 0);
+  };
+
   const filteredAndSortedData = useMemo(() => {
     if (!currentData?.results) return [];
-    return currentData.results;
-  }, [currentData?.results]);
+    let list = [...currentData.results];
+
+    if (department !== "all") {
+      list = list.filter(
+        (p) =>
+          (p.known_for_department || "").toLowerCase() ===
+          department.toLowerCase(),
+      );
+    }
+
+    if (mediaFocus !== "all") {
+      list = list.filter((p) =>
+        (p.known_for || []).some((w) => w.media_type === mediaFocus),
+      );
+    }
+
+    if (minRating !== "all") {
+      const threshold = parseFloat(minRating);
+      list = list.filter((p) => getBestWorkRating(p) >= threshold);
+    }
+
+    if (gender !== "all") {
+      list = list.filter((p) => String(p.gender) === gender);
+    }
+
+    if (sortBy === "top_work") {
+      list.sort((a, b) => getBestWorkRating(b) - getBestWorkRating(a));
+    } else if (sortBy === "name_asc") {
+      list.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    } else if (sortBy === "name_desc") {
+      list.sort((a, b) => (b.name || "").localeCompare(a.name || ""));
+    } else {
+      list.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+    }
+
+    return list;
+  }, [currentData?.results, department, mediaFocus, minRating, gender, sortBy]);
 
   return (
     <div className="searchPeoplePage">
@@ -334,39 +415,212 @@ const SearchPeople = () => {
           </div>
         </div>
 
+        <div className="peopleControlsBar">
+          <div className="deptPills">
+            {mediaFocusData.map((m) => (
+              <button
+                type="button"
+                key={m.value}
+                className={`deptPill ${mediaFocus === m.value ? "active" : ""}`}
+                onClick={() => setMediaFocus(m.value)}
+              >
+                {m.label}
+              </button>
+            ))}
+            {availableDepartments.length > 1 &&
+              availableDepartments.map((dept) => (
+                <button
+                  type="button"
+                  key={dept}
+                  className={`deptPill ${department === dept ? "active" : ""}`}
+                  onClick={() =>
+                    setDepartment((prev) => (prev === dept ? "all" : dept))
+                  }
+                >
+                  {dept}
+                </button>
+              ))}
+          </div>
+
+          <div className="peopleControlsRow">
+            <div className="peopleSelects">
+              <select
+                aria-label="Filter by rating acclaim"
+                value={minRating}
+                onChange={(e) => setMinRating(e.target.value)}
+              >
+                {acclaimData.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by gender"
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+              >
+                {genderData.map((g) => (
+                  <option key={g.value} value={g.value}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Sort people"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+              >
+                {sortByData.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="peopleViewToggle">
+              <button
+                type="button"
+                className={`viewBtn ${viewMode === "carousel" ? "active" : ""}`}
+                onClick={() => setViewMode("carousel")}
+              >
+                ▤ Carousel
+              </button>
+              <button
+                type="button"
+                className={`viewBtn ${viewMode === "grid" ? "active" : ""}`}
+                onClick={() => setViewMode("grid")}
+              >
+                ▦ Grid
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {!urlQuery && trendingPeople.length > 0 && (
+          <div className="trendingPeopleSection">
+            <div className="trendingHeading">🔥 Trending This Week</div>
+            <div className="trendingPeopleStrip">
+              {trendingPeople.map((tp) => (
+                <button
+                  type="button"
+                  key={`trend-${tp.id}`}
+                  className="trendingPersonChip"
+                  onClick={() => handlePersonClick(tp.id)}
+                >
+                  <div className="trendingAvatar">
+                    <Img
+                      src={
+                        tp.profile_path
+                          ? `https://image.tmdb.org/t/p/w185${tp.profile_path}`
+                          : avatar
+                      }
+                      alt={tp.name}
+                    />
+                  </div>
+                  <div className="trendingMeta">
+                    <span className="trendingName">{tp.name}</span>
+                    <span className="trendingDept">
+                      {tp.known_for_department || "Actor"}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {currentLoading && <Spinner initial={true} />}
         {!currentLoading && currentData && (
           <>
-            {(currentData?.results?.length > 0 || !urlQuery) && null}
-            <InfiniteScroll
-              className="content"
-              dataLength={currentData?.results?.length || 0}
-              next={fetchNextPageData}
-              hasMore={hasMore}
-              loader={<Spinner />}
-            >
-              <div className="peopleGrid">
-                {filteredAndSortedData.length > 0 ? (
-                  filteredAndSortedData.map((item) => (
-                    <PersonCard
-                      key={`person-${item.id}`}
-                      person={item}
-                      onClick={handlePersonClick}
-                    />
-                  ))
-                ) : (
-                  <div className="noFilterResults">
-                    <div className="noFilterResultsIcon">🔍</div>
-                    <div className="noFilterResultsText">
-                      No people match your filters
-                    </div>
-                    <div className="noFilterResultsSubtext">
-                      Try adjusting your filter criteria to see more results
-                    </div>
+            {viewMode === "carousel" ? (
+              filteredAndSortedData.length > 0 ? (
+                <div className="peopleCarouselWrap">
+                  <button
+                    type="button"
+                    className="peopleCarouselArrow left"
+                    onClick={() =>
+                      carouselRef.current?.scrollBy({
+                        left: -320,
+                        behavior: "smooth",
+                      })
+                    }
+                    aria-label="Scroll left"
+                  >
+                    ‹
+                  </button>
+                  <div className="peopleCarousel" ref={carouselRef}>
+                    {filteredAndSortedData.map((item) => (
+                      <div
+                        key={`person-car-${item.id}`}
+                        className="peopleCarouselItem"
+                      >
+                        <PersonCard
+                          person={item}
+                          onClick={handlePersonClick}
+                        />
+                      </div>
+                    ))}
                   </div>
-                )}
-              </div>
-            </InfiniteScroll>
+                  <button
+                    type="button"
+                    className="peopleCarouselArrow right"
+                    onClick={() =>
+                      carouselRef.current?.scrollBy({
+                        left: 320,
+                        behavior: "smooth",
+                      })
+                    }
+                    aria-label="Scroll right"
+                  >
+                    ›
+                  </button>
+                </div>
+              ) : (
+                <div className="noFilterResults">
+                  <div className="noFilterResultsIcon">🔍</div>
+                  <div className="noFilterResultsText">
+                    No people match your filters
+                  </div>
+                  <div className="noFilterResultsSubtext">
+                    Try adjusting your filter criteria to see more results
+                  </div>
+                </div>
+              )
+            ) : (
+              <InfiniteScroll
+                className="content"
+                dataLength={currentData?.results?.length || 0}
+                next={fetchNextPageData}
+                hasMore={hasMore}
+                loader={<Spinner />}
+              >
+                <div className="peopleGrid">
+                  {filteredAndSortedData.length > 0 ? (
+                    filteredAndSortedData.map((item) => (
+                      <PersonCard
+                        key={`person-${item.id}`}
+                        person={item}
+                        onClick={handlePersonClick}
+                      />
+                    ))
+                  ) : (
+                    <div className="noFilterResults">
+                      <div className="noFilterResultsIcon">🔍</div>
+                      <div className="noFilterResultsText">
+                        No people match your filters
+                      </div>
+                      <div className="noFilterResultsSubtext">
+                        Try adjusting your filter criteria to see more results
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </InfiniteScroll>
+            )}
           </>
         )}
         {!currentLoading && urlQuery && currentData?.results?.length === 0 && (

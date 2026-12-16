@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import ContentWrapper from "../../components/contentWrapper/ContentWrapper";
 import CuratedPlaylistsShelf from "../../components/playlists/CuratedPlaylistsShelf";
 import PlaylistMixerBar from "../../components/playlists/PlaylistMixerBar";
@@ -30,15 +30,16 @@ const DEFAULT_MIXER = {
 
 const AIPlaylists = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const isPageReload =
-    typeof performance !== "undefined" &&
-    performance.getEntriesByType?.("navigation")?.[0]?.type === "reload";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const incomingState = location.state;
   const [query, setQuery] = useState(
-    isPageReload ? "" : searchParams.get("q") || "",
+    incomingState?.query || searchParams.get("q") || "",
   );
   const [mixer, setMixer] = useState({
     ...DEFAULT_MIXER,
-    mediaType: isPageReload ? "mixed" : searchParams.get("type") || "mixed",
+    mediaType:
+      incomingState?.mediaType || searchParams.get("type") || "mixed",
   });
   const [mixerExpanded, setMixerExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -370,17 +371,47 @@ const AIPlaylists = () => {
 
   useEffect(() => {
     loadSavedPlaylists();
-    const initialQ = isPageReload ? null : searchParams.get("q");
-    const initialType = isPageReload
-      ? "mixed"
-      : searchParams.get("type") || "mixed";
-    if (isPageReload && (searchParams.get("q") || searchParams.get("type"))) {
-      setSearchParams({}, { replace: true });
-    }
-    if (initialQ) {
-      runSearch(initialQ, { ...DEFAULT_MIXER, mediaType: initialType });
+    const statePersonId = incomingState?.personId;
+    const stateRole = incomingState?.role;
+    const stateQuery = incomingState?.query;
+    const stateType = incomingState?.mediaType || "movie";
+
+    if (statePersonId && stateQuery) {
+      navigate(location.pathname, { replace: true, state: null });
+      const reqId = ++requestIdRef.current;
+      const mt = stateType === "tv" ? "tv" : "movie";
+      const endpoint = mt === "tv" ? "/discover/tv" : "/discover/movie";
+      const params =
+        stateRole === "director"
+          ? { with_crew: statePersonId, sort_by: "popularity.desc", page: 1 }
+          : { with_cast: statePersonId, sort_by: "popularity.desc", page: 1 };
+      setLoading(true);
+      setMediaType(mt);
+      setActivePresetId(null);
+      setPlaylistTitle(`Playlist: ${stateQuery}`);
+      setSourceLabel("⚡ Instant • 0 AI calls");
+      fetchDataFromApi(endpoint, params)
+        .then((res) => {
+          if (reqId !== requestIdRef.current) return;
+          const items = (res?.results || [])
+            .slice(0, 20)
+            .map((i) => ({ ...i, media_type: mt }));
+          setResults(items);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (reqId !== requestIdRef.current) return;
+          setResults([]);
+          setLoading(false);
+        });
     } else {
-      runLivePlaylist(LIVE_ONLINE_PLAYLISTS[0]);
+      const initialQ = searchParams.get("q");
+      const initialType = searchParams.get("type") || "mixed";
+      if (initialQ) {
+        runSearch(initialQ, { ...DEFAULT_MIXER, mediaType: initialType });
+      } else {
+        runLivePlaylist(LIVE_ONLINE_PLAYLISTS[0]);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

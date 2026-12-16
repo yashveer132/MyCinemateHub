@@ -20,12 +20,17 @@ const Person = () => {
   const { data: images } = useFetch(`/person/${id}/images`);
   const { data: externalIds } = useFetch(`/person/${id}/external_ids`);
 
-  const { url } = useSelector((state) => state.home);
+  const { url, genres } = useSelector((state) => state.home);
   const [activeTab, setActiveTab] = useState("Movies");
+  const [creditSort, setCreditSort] = useState("newest");
   const [moviePage, setMoviePage] = useState(1);
   const [tvPage, setTvPage] = useState(1);
+  const [crewPage, setCrewPage] = useState(1);
 
-  const tabData = ["Movies", "TV Shows"];
+  const hasCrewCredits = (credits?.crew?.length || 0) > 0;
+  const tabData = hasCrewCredits
+    ? ["Movies", "TV Shows", "Crew / Directing"]
+    : ["Movies", "TV Shows"];
 
   const onTabChange = (tab, index) => {
     setActiveTab(tab);
@@ -60,9 +65,11 @@ const Person = () => {
   };
 
   const calculateCareerAnalytics = (credits) => {
-    if (!credits || !credits.cast) return null;
+    if (!credits || (!credits.cast && !credits.crew)) return null;
 
-    const movies = credits.cast.filter((item) => item.media_type === "movie");
+    const castMovies = (credits.cast || []).filter((item) => item.media_type === "movie");
+    const crewMovies = (credits.crew || []).filter((item) => item.media_type === "movie");
+    const movies = castMovies.length >= crewMovies.length ? castMovies : crewMovies;
     const uniqueMovies = Array.from(
       new Map(movies.map((item) => [item.id, item])).values(),
     );
@@ -181,6 +188,24 @@ const Person = () => {
       .slice(0, 3)
       .map(([genreId, count]) => ({ id: genreId, count }));
 
+    const genreDNA = Object.entries(genreCount)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 6)
+      .map(([genreId, count]) => {
+        const ratings = genreRatings[genreId] || [];
+        const avg =
+          ratings.length > 0
+            ? (ratings.reduce((s, r) => s + r, 0) / ratings.length).toFixed(1)
+            : "N/A";
+        return {
+          id: genreId,
+          name: genres?.[genreId]?.name || `Genre #${genreId}`,
+          count,
+          share: movies.length > 0 ? Math.round((count / movies.length) * 100) : 0,
+          avgRating: avg,
+        };
+      });
+
     return {
       totalMovies: movies.length,
       careerStart,
@@ -189,9 +214,9 @@ const Person = () => {
       averageRating:
         ratedMovies.length > 0
           ? (
-              ratedMovies.reduce((sum, movie) => sum + movie.vote_average, 0) /
-              ratedMovies.length
-            ).toFixed(1)
+            ratedMovies.reduce((sum, movie) => sum + movie.vote_average, 0) /
+            ratedMovies.length
+          ).toFixed(1)
           : 0,
 
       peakYear: peakYear ? { year: peakYear[0], count: peakYear[1] } : null,
@@ -209,14 +234,29 @@ const Person = () => {
 
       topMovies: sortedMovies.slice(0, 6),
       topGenres,
+      genreDNA,
       decadeBreakdown: decadeCount,
       topTVShows: sortedTVShows.slice(0, 6),
     };
   };
 
-  const sortCredits = (credits) => {
-    if (!credits) return [];
-    return credits.sort((a, b) => {
+  const sortCredits = (list) => {
+    if (!list) return [];
+    const copy = [...list];
+    if (creditSort === "rating") {
+      return copy.sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0));
+    }
+    if (creditSort === "popularity") {
+      return copy.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+    }
+    if (creditSort === "oldest") {
+      return copy.sort((a, b) => {
+        const dateA = new Date(a.release_date || a.first_air_date || "2999-01-01");
+        const dateB = new Date(b.release_date || b.first_air_date || "2999-01-01");
+        return dateA - dateB;
+      });
+    }
+    return copy.sort((a, b) => {
       const dateA = new Date(
         a.release_date || a.first_air_date || "1900-01-01",
       );
@@ -237,6 +277,11 @@ const Person = () => {
     return credits.cast.filter((item) => item.media_type === "tv");
   };
 
+  const filterCrew = (credits) => {
+    if (!credits || !credits.crew) return [];
+    return credits.crew;
+  };
+
   const handleCreditClick = (credit) => {
     const mediaType = credit.media_type || (credit.title ? "movie" : "tv");
     navigate(`/${mediaType}/${credit.id}`);
@@ -246,6 +291,17 @@ const Person = () => {
     <div className="personPage">
       {!loading ? (
         <>
+          {!person && (
+            <ContentWrapper>
+              <div className="noCreditsCard" style={{ margin: "60px auto" }}>
+                <div className="noCreditsIcon">👤</div>
+                <div className="noCreditsText">Person not found</div>
+                <div className="noCreditsSubtext">
+                  We couldn&apos;t load details for this person right now.
+                </div>
+              </div>
+            </ContentWrapper>
+          )}
           {person && (
             <div className="personBanner">
               <ContentWrapper>
@@ -299,50 +355,29 @@ const Person = () => {
                             <span>{person.also_known_as.join(", ")}</span>
                           </div>
                         )}
-                      {externalIds && (
-                        <div className="socialLinks">
-                          {externalIds.imdb_id && (
-                            <a
-                              href={`https://www.imdb.com/name/${externalIds.imdb_id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="socialLink"
-                            >
-                              IMDb
-                            </a>
-                          )}
-                          {externalIds.twitter_id && (
-                            <a
-                              href={`https://twitter.com/${externalIds.twitter_id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="socialLink"
-                            >
-                              Twitter
-                            </a>
-                          )}
-                          {externalIds.instagram_id && (
-                            <a
-                              href={`https://instagram.com/${externalIds.instagram_id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="socialLink"
-                            >
-                              Instagram
-                            </a>
-                          )}
-                          {externalIds.facebook_id && (
-                            <a
-                              href={`https://facebook.com/${externalIds.facebook_id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="socialLink"
-                            >
-                              Facebook
-                            </a>
-                          )}
-                        </div>
-                      )}
+                      <div className="personBannerActions">
+                        <button
+                          type="button"
+                          className="buildPlaylistBtn"
+                          onClick={() => {
+                            const isDirector =
+                              person.known_for_department === "Directing";
+                            const plQuery = isDirector
+                              ? `directed by ${person.name}`
+                              : `movies starring ${person.name}`;
+                            navigate("/ai-playlists", {
+                              state: {
+                                personId: person.id,
+                                role: isDirector ? "director" : "actor",
+                                query: plQuery,
+                                mediaType: "movie",
+                              },
+                            });
+                          }}
+                        >
+                          🎛️ Build Playlist
+                        </button>
+                      </div>
                     </div>
                   </div>
                   {person.biography && (
@@ -362,13 +397,31 @@ const Person = () => {
             <div className="filmography">
               <ContentWrapper>
                 <div className="sectionHeading">Filmography</div>
-                <SwitchTabs data={tabData} onTabChange={onTabChange} />
+                <div className="filmographyControls">
+                  <SwitchTabs data={tabData} onTabChange={onTabChange} />
+                  <select
+                    aria-label="Sort filmography"
+                    className="filmographySort"
+                    value={creditSort}
+                    onChange={(e) => setCreditSort(e.target.value)}
+                  >
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="rating">Highest Rated</option>
+                    <option value="popularity">Most Popular</option>
+                  </select>
+                </div>
                 {!creditsLoading ? (
                   (() => {
                     const ITEMS_PER_PAGE = 8;
                     const isMovies = activeTab === "Movies";
+                    const isCrew = activeTab === "Crew / Directing";
                     const filteredCredits = sortCredits(
-                      isMovies ? filterMovies(credits) : filterTVShows(credits),
+                      isCrew
+                        ? filterCrew(credits)
+                        : isMovies
+                          ? filterMovies(credits)
+                          : filterTVShows(credits),
                     );
 
                     if (!filteredCredits || filteredCredits.length === 0) {
@@ -391,7 +444,11 @@ const Person = () => {
                       1,
                       Math.ceil(filteredCredits.length / ITEMS_PER_PAGE),
                     );
-                    const currentPageRaw = isMovies ? moviePage : tvPage;
+                    const currentPageRaw = isCrew
+                      ? crewPage
+                      : isMovies
+                        ? moviePage
+                        : tvPage;
                     const currentPage = Math.min(
                       Math.max(1, currentPageRaw || 1),
                       totalPages,
@@ -405,7 +462,8 @@ const Person = () => {
 
                     const goToPage = (p) => {
                       const clamped = Math.min(Math.max(1, p), totalPages);
-                      if (isMovies) setMoviePage(clamped);
+                      if (isCrew) setCrewPage(clamped);
+                      else if (isMovies) setMoviePage(clamped);
                       else setTvPage(clamped);
                     };
 
@@ -435,9 +493,8 @@ const Person = () => {
                         <div className="credits">
                           {pageItems.map((item) => (
                             <div
-                              key={`${item.media_type}-${item.id}-${
-                                item.credit_id || item.cast_id || startIndex
-                              }`}
+                              key={`${item.media_type}-${item.id}-${item.credit_id || item.cast_id || startIndex
+                                }`}
                               className="creditItem"
                               onClick={() => handleCreditClick(item)}
                             >
@@ -457,14 +514,18 @@ const Person = () => {
                                   {item.title || item.name}
                                 </div>
                                 <div className="character">
-                                  {item.character && `as ${item.character}`}
+                                  {item.character
+                                    ? `as ${item.character}`
+                                    : item.job
+                                      ? item.job
+                                      : ""}
                                 </div>
                                 <div className="year">
                                   {item.release_date || item.first_air_date
                                     ? new Date(
-                                        item.release_date ||
-                                          item.first_air_date,
-                                      ).getFullYear()
+                                      item.release_date ||
+                                      item.first_air_date,
+                                    ).getFullYear()
                                     : "N/A"}
                                 </div>
                               </div>
@@ -473,9 +534,8 @@ const Person = () => {
                         </div>
                         <div className="pagination">
                           <button
-                            className={`pageBtn prev ${
-                              currentPage === 1 ? "disabled" : ""
-                            }`}
+                            className={`pageBtn prev ${currentPage === 1 ? "disabled" : ""
+                              }`}
                             onClick={() => goToPage(currentPage - 1)}
                             disabled={currentPage === 1}
                             aria-label="Previous page"
@@ -485,9 +545,8 @@ const Person = () => {
                           {getPageNumbers().map((num) => (
                             <button
                               key={`page-${num}`}
-                              className={`pageBtn number ${
-                                num === currentPage ? "active" : ""
-                              }`}
+                              className={`pageBtn number ${num === currentPage ? "active" : ""
+                                }`}
                               onClick={() => goToPage(num)}
                               aria-current={
                                 num === currentPage ? "page" : undefined
@@ -497,9 +556,8 @@ const Person = () => {
                             </button>
                           ))}
                           <button
-                            className={`pageBtn next ${
-                              currentPage === totalPages ? "disabled" : ""
-                            }`}
+                            className={`pageBtn next ${currentPage === totalPages ? "disabled" : ""
+                              }`}
                             onClick={() => goToPage(currentPage + 1)}
                             disabled={currentPage === totalPages}
                             aria-label="Next page"
@@ -627,6 +685,32 @@ const Person = () => {
                         )}
                       </div>
 
+                      {analytics.genreDNA && analytics.genreDNA.length > 0 && (
+                        <div className="genreDnaSection">
+                          <div className="subsectionHeading">
+                            🧬 Genre DNA Breakdown
+                          </div>
+                          <div className="genreDnaList">
+                            {analytics.genreDNA.map((g) => (
+                              <div key={g.id} className="genreDnaItem">
+                                <div className="genreDnaMeta">
+                                  <span className="genreDnaName">{g.name}</span>
+                                  <span className="genreDnaStats">
+                                    {g.count} {g.count === 1 ? "title" : "titles"} • {g.share}% • ★ {g.avgRating}
+                                  </span>
+                                </div>
+                                <div className="genreDnaTrack">
+                                  <div
+                                    className="genreDnaFill"
+                                    style={{ width: `${Math.min(100, Math.max(8, g.share))}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       {analytics.topMovies &&
                         analytics.topMovies.length > 0 && (
                           <div className="topMoviesSection">
@@ -658,8 +742,8 @@ const Person = () => {
                                     <div className="movieYear">
                                       {movie.release_date
                                         ? new Date(
-                                            movie.release_date,
-                                          ).getFullYear()
+                                          movie.release_date,
+                                        ).getFullYear()
                                         : "N/A"}
                                     </div>
                                     <div className="movieRating">
@@ -708,8 +792,8 @@ const Person = () => {
                                     <div className="tvShowYear">
                                       {tvShow.first_air_date
                                         ? new Date(
-                                            tvShow.first_air_date,
-                                          ).getFullYear()
+                                          tvShow.first_air_date,
+                                        ).getFullYear()
                                         : "N/A"}
                                     </div>
                                     <div className="tvShowRating">
@@ -737,6 +821,7 @@ const Person = () => {
             actorName={person?.name}
             biography={person?.biography}
             credits={credits}
+            imdbId={externalIds?.imdb_id}
           />
 
           {images && images.profiles && images.profiles.length > 0 && (

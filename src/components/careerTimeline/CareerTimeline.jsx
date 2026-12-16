@@ -1,8 +1,76 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import ContentWrapper from "../contentWrapper/ContentWrapper";
 import useCarouselScroll from "../../hooks/useCarouselScroll";
+import { generateActorTimeline } from "../../utils/gemini";
 import "./style.scss";
+
+const AI_TIMELINE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const fetchPersonWikidataAwards = async (imdbId) => {
+  if (!imdbId) return [];
+  const cacheKey = `cinemate_person_awards_${imdbId}`;
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Date.now() - parsed.ts < AI_TIMELINE_TTL_MS && Array.isArray(parsed.data)) {
+        return parsed.data;
+      }
+    }
+  } catch {
+  }
+
+  const sparql = `
+    SELECT DISTINCT ?awardLabel ?date WHERE {
+      ?person wdt:P345 "${imdbId}" .
+      ?person p:P166 ?stmt .
+      ?stmt ps:P166 ?award .
+      OPTIONAL { ?stmt pq:P585 ?date . }
+      FILTER(
+        CONTAINS(LCASE(STR(?awardLabel)), "academy") ||
+        CONTAINS(LCASE(STR(?awardLabel)), "oscar") ||
+        CONTAINS(LCASE(STR(?awardLabel)), "golden globe") ||
+        CONTAINS(LCASE(STR(?awardLabel)), "bafta") ||
+        CONTAINS(LCASE(STR(?awardLabel)), "emmy") ||
+        CONTAINS(LCASE(STR(?awardLabel)), "screen actors guild") ||
+        CONTAINS(LCASE(STR(?awardLabel)), "cannes") ||
+        CONTAINS(LCASE(STR(?awardLabel)), "palme")
+      )
+      SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+    }
+    LIMIT 6
+  `;
+  try {
+    const res = await axios.get("https://query.wikidata.org/sparql", {
+      params: { query: sparql, format: "json" },
+      timeout: 5000,
+    });
+    const bindings = res.data?.results?.bindings || [];
+    const awards = bindings
+      .map((b) => {
+        const label = b.awardLabel?.value || "";
+        const year = b.date?.value ? new Date(b.date.value).getFullYear() : null;
+        if (!label || !year || isNaN(year)) return null;
+        return {
+          year: year.toString(),
+          title: `Award Won: ${label}`,
+          description: `Honored with ${label} in ${year}, recognizing outstanding achievement in film & television.`,
+          type: "award",
+        };
+      })
+      .filter(Boolean);
+
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: awards }));
+    } catch {
+    }
+    return awards;
+  } catch {
+    return [];
+  }
+};
 
 const generateDeterministicTimeline = (actorName, credits) => {
   if (!credits) return { milestones: [] };
@@ -168,7 +236,7 @@ const generateDeterministicTimeline = (actorName, credits) => {
   return { milestones };
 };
 
-const CareerTimeline = ({ actorName, biography, credits }) => {
+const CareerTimeline = ({ actorName, biography, credits, imdbId }) => {
   const [timeline, setTimeline] = useState(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -180,10 +248,66 @@ const CareerTimeline = ({ actorName, biography, credits }) => {
 
   useEffect(() => {
     if (!actorName || !credits) return;
+    let cancelled = false;
 
-    const fallbackResult = generateDeterministicTimeline(actorName, credits);
-    setTimeline(fallbackResult);
-  }, [actorName, credits]);
+    const aiCacheKey = `cinemate_career_ai_${actorName.toLowerCase()}`;
+    try {
+      const cachedAi = localStorage.getItem(aiCacheKey);
+      if (cachedAi) {
+        const parsed = JSON.parse(cachedAi);
+        if (
+          Date.now() - parsed.ts < AI_TIMELINE_TTL_MS &&
+          parsed.data?.milestones?.length
+        ) {
+          setTimeline(parsed.data);
+          return;
+        }
+      }
+    } catch {
+    }
+
+    const baseResult = generateDeterministicTimeline(actorName, credits);
+    setTimeline(baseResult);
+
+    const buildMergedTimeline = async () => {
+      const [aiRes, awards] = await Promise.all([
+        generateActorTimeline(actorName, biography, credits),
+        imdbId ? fetchPersonWikidataAwards(imdbId) : Promise.resolve([]),
+      ]);
+      if (cancelled) return;
+
+      const baseMilestones =
+        aiRes?.milestones?.length > 0 ? aiRes.milestones : baseResult.milestones;
+      const existingTitles = new Set(
+        baseMilestones.map((m) => (m.title || "").toLowerCase()),
+      );
+      const uniqueAwards = (awards || []).filter(
+        (a) => !existingTitles.has((a.title || "").toLowerCase()),
+      );
+
+      const merged = [...baseMilestones, ...uniqueAwards].sort(
+        (a, b) => parseInt(a.year, 10) - parseInt(b.year, 10),
+      );
+      const finalTimeline = { milestones: merged };
+      setTimeline(finalTimeline);
+
+      if (aiRes?.milestones?.length > 0) {
+        try {
+          localStorage.setItem(
+            aiCacheKey,
+            JSON.stringify({ ts: Date.now(), data: finalTimeline }),
+          );
+        } catch {
+        }
+      }
+    };
+
+    buildMergedTimeline();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [actorName, biography, credits, imdbId]);
 
   const handleItemClick = (item) => {
     if (item.link) {
@@ -257,7 +381,9 @@ const CareerTimeline = ({ actorName, biography, credits }) => {
   return (
     <div className="careerTimeline">
       <ContentWrapper>
-        <div className="sectionHeading">Career Timeline</div>
+        <div className="timelineHeader">
+          <div className="sectionHeading">Career Timeline</div>
+        </div>
         <div className="timelineWrapper">
           {showLeftArrow && (
             <button className="scrollBtn left" onClick={scrollLeft}>
