@@ -150,14 +150,20 @@
               background: transparent;
               border: none;
               cursor: pointer;
-              font-size: 36px;
+              font-size: 30px;
               padding: 0;
               color: rgba(255, 255, 255, 0.2);
               transition: all 0.2s ease;
               position: relative;
               display: flex;
-              width: 46px;
-              height: 46px;
+              width: 36px;
+              height: 36px;
+
+              @media (min-width: 480px) {
+                font-size: 36px;
+                width: 46px;
+                height: 46px;
+              }
 
               &.filled {
                 color: #ffd700;
@@ -392,6 +398,7 @@
 
           button {
             width: 100%;
+            max-width: none;
           }
         }
       }

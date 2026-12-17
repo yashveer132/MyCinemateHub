@@ -22,12 +22,12 @@
 <h2 align="center">📸 Screenshots</h2>
 
 <p align="center">
-  <img src="screenshots/home.png.png" width="90%" alt="Home Page" /><br/><br/>
-  <img src="screenshots/explore.png.png" width="90%" alt="Explore Page" /><br/><br/>
-  <img src="screenshots/details.png.png" width="90%" alt="Details Page" /><br/><br/>
-  <img src="screenshots/videos.png.png" width="90%" alt="Videos Page" /><br/><br/>
-  <img src="screenshots/person.png.png" width="90%" alt="Person Page" /><br/><br/>
-  <img src="screenshots/comparison.png.png" width="90%" alt="Comparison Page" />
+  <img src="screenshots/home.png" width="90%" alt="Home Page" /><br/><br/>
+  <img src="screenshots/explore.png" width="90%" alt="Explore Page" /><br/><br/>
+  <img src="screenshots/details.png" width="90%" alt="Details Page" /><br/><br/>
+  <img src="screenshots/videos.png" width="90%" alt="Videos Page" /><br/><br/>
+  <img src="screenshots/person.png" width="90%" alt="Person Page" /><br/><br/>
+  <img src="screenshots/comparison.png" width="90%" alt="Comparison Page" />
 </p>
 
 ---

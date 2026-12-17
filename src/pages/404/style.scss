@@ -1,63 +1,64 @@
 @import "../../mixins.scss";
 
 .pageNotFound {
-  min-height: 100vh;
+  min-height: calc(100vh - 140px);
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, var(--black) 0%, var(--black2) 100%);
-  padding: 20px;
+  padding: 90px 20px 40px;
 
   .contentWrapper {
     width: 100%;
-    max-width: 600px;
+    max-width: 480px;
     text-align: center;
   }
 
   .errorCard {
     background: rgba(255, 255, 255, 0.05);
     backdrop-filter: blur(10px);
-    border-radius: 20px;
-    padding: 40px 30px;
+    border-radius: 18px;
+    padding: 26px 24px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 
     .errorIcon {
-      font-size: 4rem;
-      margin-bottom: 20px;
+      font-size: 2.5rem;
+      margin-bottom: 10px;
     }
 
     .errorTitle {
-      font-size: 6rem;
+      font-size: 4rem;
+      line-height: 1;
       font-weight: 700;
       color: var(--pink);
       margin: 0;
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
       @include md {
-        font-size: 8rem;
+        font-size: 5rem;
       }
     }
 
     .errorSubtitle {
-      font-size: 2rem;
+      font-size: 1.4rem;
       font-weight: 600;
       color: white;
-      margin: 10px 0 20px 0;
+      margin: 8px 0 12px 0;
       @include md {
-        font-size: 2.5rem;
+        font-size: 1.65rem;
       }
     }
 
     .errorMessage {
-      font-size: 1.1rem;
+      font-size: 0.95rem;
       color: rgba(255, 255, 255, 0.8);
-      line-height: 1.6;
-      margin-bottom: 30px;
-      max-width: 500px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+      max-width: 420px;
       margin-left: auto;
       margin-right: auto;
       @include md {
-        font-size: 1.2rem;
+        font-size: 1rem;
       }
     }
 
@@ -65,14 +66,14 @@
       background: var(--gradient);
       color: white;
       border: none;
-      padding: 12px 30px;
+      padding: 10px 24px;
       border-radius: 25px;
-      font-size: 1.1rem;
+      font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.3s ease;
       text-transform: uppercase;
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
 
       &:hover {
         transform: translateY(-2px);

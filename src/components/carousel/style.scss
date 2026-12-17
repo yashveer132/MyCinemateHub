@@ -137,9 +137,16 @@
     gap: 10px;
     overflow-y: hidden;
     overflow-x: auto;
-    margin-right: -20px;
-    margin-left: -20px;
-    padding: 0 20px;
+    margin-right: -15px;
+    margin-left: -15px;
+    padding: 0 15px;
+
+    @include xs {
+      margin-right: -20px;
+      margin-left: -20px;
+      padding: 0 20px;
+    }
+
     scroll-behavior: smooth;
     scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch;
@@ -158,7 +165,7 @@
       padding: 0;
     }
 
-    > .movieCard {
+    >.movieCard {
       width: 140px !important;
       min-width: 140px !important;
       max-width: 140px !important;

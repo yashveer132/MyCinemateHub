@@ -16,7 +16,7 @@
   }
 
   .personBanner {
-    padding: 40px 0;
+    padding: 90px 0 40px;
     background: var(--black2);
     color: white;
 
@@ -766,15 +766,15 @@
     background: var(--black2);
 
     .left {
-      width: 300px;
-      height: 450px;
+      width: 200px;
+      height: 300px;
       border-radius: 12px;
-      margin-right: 40px;
+      margin: 0 auto 20px;
 
       @include md {
-        width: 200px;
-        height: 300px;
-        margin: 0 auto 20px;
+        width: 300px;
+        height: 450px;
+        margin: 0 40px 0 0;
       }
     }
 

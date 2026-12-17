@@ -25,7 +25,7 @@
       backdrop-filter: blur(10px);
       border: 1px solid rgba(255, 255, 255, 0.1);
 
-      @media (max-width: 768px) {
+      @media (max-width: 1023px) {
         flex-direction: column;
         gap: 20px;
         padding: 20px;
@@ -39,8 +39,9 @@
         overflow: hidden;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 
-        @media (max-width: 768px) {
+        @media (max-width: 1023px) {
           width: 100%;
+          max-width: 480px;
           height: auto;
           aspect-ratio: 16/9;
         }

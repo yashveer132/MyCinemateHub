@@ -297,10 +297,15 @@
 
     .totalTimeStats {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: 1fr;
+      gap: 10px;
       width: 100%;
       max-width: 680px;
+
+      @include xs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
 
       @include md {
         gap: 18px;
