@@ -70,7 +70,8 @@
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 
     .slotLabel {
-        display: inline-block;
+        display: block;
+        text-align: center;
         font-size: 0.75rem;
         font-weight: 700;
         text-transform: uppercase;
@@ -284,6 +285,7 @@
         font-size: 1.15rem;
         font-weight: 700;
         margin-bottom: 14px;
+        text-align: center;
     }
 
     .matchupsGrid {
@@ -297,7 +299,11 @@
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 12px;
         padding: 16px;
-        text-align: left;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
         cursor: pointer;
         color: #fff;
         transition: all 0.2s ease;
@@ -322,6 +328,7 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
+            justify-content: center;
             gap: 6px;
             font-size: 0.95rem;
             font-weight: 700;
@@ -343,6 +350,7 @@
         font-size: 1.15rem;
         font-weight: 700;
         margin-bottom: 14px;
+        text-align: center;
     }
 
     .trendingGrid {

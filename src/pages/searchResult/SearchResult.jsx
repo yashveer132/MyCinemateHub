@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import InfiniteScroll from "react-infinite-scroll-component";
+import { FaMagic, FaUser } from "react-icons/fa";
 
 import "./style.scss";
 
@@ -18,6 +20,8 @@ const SearchResult = () => {
   const [loadingStep, setLoadingStep] = useState("");
   const [correctedQuery, setCorrectedQuery] = useState("");
   const { query } = useParams();
+  const navigate = useNavigate();
+  const { url } = useSelector((state) => state.home);
 
   const fetchInitialData = async () => {
     setLoading(true);
@@ -63,12 +67,13 @@ const SearchResult = () => {
   const fetchNextPageData = () => {
     if (!correctedQuery) return;
     fetchDataFromApi(
-      `/search/multi?query=${correctedQuery}&page=${pageNum}`,
+      `/search/multi?query=${encodeURIComponent(correctedQuery)}&page=${pageNum}`,
     ).then((res) => {
+      if (!res?.results) return;
       if (data?.results) {
         setData({
           ...data,
-          results: [...data?.results, ...res.results],
+          results: [...data.results, ...res.results],
         });
       } else {
         setData(res);
@@ -82,6 +87,11 @@ const SearchResult = () => {
     setCorrectedQuery("");
     fetchInitialData();
   }, [query]);
+
+  const allResults = data?.results || [];
+  const peopleResults = allResults.filter((item) => item.media_type === "person");
+  const mediaResults = allResults.filter((item) => item.media_type !== "person");
+  const activeQuery = correctedQuery || query;
 
   return (
     <div className="searchResultsPage">
@@ -102,7 +112,7 @@ const SearchResult = () => {
               <div className="pulseRing"></div>
             </div>
             <div className="loadingStatus">
-              <h3 className="loadingTitle">Cinemate AI</h3>
+              <h3 className="loadingTitle">Cinemate</h3>
               <p className="loadingMessage">
                 {loadingStep === "spelling"
                   ? "Analyzing search query spelling..."
@@ -117,12 +127,11 @@ const SearchResult = () => {
       )}
       {!loading && (
         <ContentWrapper>
-          {data?.results?.length > 0 ? (
+          {allResults.length > 0 ? (
             <>
               <div className="pageTitle">
-                {`Search ${
-                  data?.total_results > 1 ? "results" : "result"
-                } of '${correctedQuery || query}'`}
+                {`Search ${data?.total_results > 1 ? "results" : "result"
+                  } of '${activeQuery}'`}
               </div>
               {correctedQuery &&
                 query &&
@@ -133,20 +142,59 @@ const SearchResult = () => {
                     instead of <span className="original">"{query}"</span>
                   </div>
                 )}
-              <InfiniteScroll
-                className="content"
-                dataLength={data?.results?.length || []}
-                next={fetchNextPageData}
-                hasMore={pageNum <= data?.total_pages}
-                loader={<Spinner />}
-              >
-                {data?.results.map((item, index) => {
-                  if (item.media_type === "person") return;
-                  return (
-                    <MovieCard key={index} data={item} fromSearch={true} />
-                  );
-                })}
-              </InfiniteScroll>
+
+              {peopleResults.length > 0 && (
+                <div className="peopleResultsStrip">
+                  <div className="stripLabel">People</div>
+                  <div className="peopleChips">
+                    {peopleResults.slice(0, 10).map((person) => (
+                      <button
+                        type="button"
+                        key={person.id}
+                        className="personChip"
+                        onClick={() => navigate(`/person/${person.id}`)}
+                      >
+                        {person.profile_path && url?.profile ? (
+                          <img
+                            src={url.profile + person.profile_path}
+                            alt={person.name}
+                          />
+                        ) : (
+                          <span className="personAvatarFallback">
+                            <FaUser />
+                          </span>
+                        )}
+                        <div className="personMeta">
+                          <span className="personName">{person.name}</span>
+                          {person.known_for_department && (
+                            <span className="personDept">
+                              {person.known_for_department}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {mediaResults.length > 0 && (
+                <InfiniteScroll
+                  className="content"
+                  dataLength={allResults.length}
+                  next={fetchNextPageData}
+                  hasMore={pageNum <= (data?.total_pages || 1)}
+                  loader={<Spinner />}
+                >
+                  {mediaResults.map((item) => (
+                    <MovieCard
+                      key={`${item.media_type || "media"}-${item.id}`}
+                      data={item}
+                      fromSearch={true}
+                    />
+                  ))}
+                </InfiniteScroll>
+              )}
             </>
           ) : (
             <div className="noResultsCard">
@@ -157,10 +205,20 @@ const SearchResult = () => {
               />
               <h2 className="noResultsTitle">Oops! No Results Found</h2>
               <p className="noResultsMessage">
-                We couldn't find any movies or TV shows matching "
-                {correctedQuery || query}". Try adjusting your search terms or
-                check for typos.
+                We couldn't find any movies, TV shows, or people matching "
+                {activeQuery}". Try adjusting your search terms or ask Cinemate
+                AI to discover matches by mood or plot.
               </p>
+              <button
+                type="button"
+                className="tryAiSearchBtn"
+                onClick={() =>
+                  navigate(`/ai-playlists?q=${encodeURIComponent(activeQuery)}`)
+                }
+              >
+                <FaMagic />
+                <span>Try AI Smart Search</span>
+              </button>
             </div>
           )}
         </ContentWrapper>

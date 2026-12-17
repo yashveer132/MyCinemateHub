@@ -174,9 +174,9 @@ const MovieCollections = () => {
                 onClick={() => handleCollectionClick(collection.id)}
               >
                 <div className="posterBlock">
-                  {collection.poster_path ? (
+                  {collection.poster_path && url?.poster ? (
                     <Img src={url.poster + collection.poster_path} />
-                  ) : collection.backdrop_path ? (
+                  ) : collection.backdrop_path && url?.backdrop ? (
                     <Img src={url.backdrop + collection.backdrop_path} />
                   ) : (
                     <div className="noImage">

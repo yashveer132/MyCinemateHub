@@ -139,11 +139,11 @@ const MovieLength = () => {
               runtime <= category.runtime.max;
 
             if (withinRange) {
-              movie.release_date = details.release_date;
-              movie.vote_average = details.vote_average || 0;
-              verifiedMovies.push(movie);
-              if (verifiedMovies.length <= 3) {
-              }
+              verifiedMovies.push({
+                ...movie,
+                release_date: details.release_date,
+                vote_average: details.vote_average || 0,
+              });
             } else {
               filtered++;
               if (filtered <= 3) {
@@ -169,6 +169,7 @@ const MovieLength = () => {
       setData({ results: verifiedMovies });
     } catch (error) {
       console.error("❌ Error fetching movies by length:", error);
+      setData({ results: [] });
     } finally {
       setLoading(false);
     }

@@ -10,7 +10,7 @@ const providers = [
   { id: 8, name: "Netflix" },
   { id: 9, name: "Prime Video" },
   { id: 337, name: "Disney+" },
-  { id: 2, name: "Apple TV" },
+  { id: 350, name: "Apple TV+" },
 ];
 
 const WatchProviders = () => {
@@ -19,101 +19,106 @@ const WatchProviders = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchData = async () => {
       setLoading(true);
       const today = dayjs().format("YYYY-MM-DD");
-      const firstDayOfThisMonth = dayjs().startOf("month").format("YYYY-MM-DD");
-      const firstDayOfLastMonth = dayjs()
-        .subtract(1, "month")
-        .startOf("month")
-        .format("YYYY-MM-DD");
-      const movieData = await fetchDataFromApi("/discover/movie", {
-        with_watch_providers: provider,
-        watch_region: "US",
-        sort_by: "popularity.desc",
-        "primary_release_date.lte": today,
-        "primary_release_date.gte": firstDayOfLastMonth,
-        "vote_average.gte": 7,
-        "vote_count.gte": 5,
-        page: 1,
-      });
-      const tvData = await fetchDataFromApi("/discover/tv", {
-        with_watch_providers: provider,
-        watch_region: "US",
-        sort_by: "popularity.desc",
-        "first_air_date.lte": today,
-        "first_air_date.gte": firstDayOfLastMonth,
-        "vote_average.gte": 7,
-        "vote_count.gte": 5,
-        with_status: "0|2",
-        page: 1,
-      });
-      const movieResults = (movieData?.results || []).map((item) => ({
-        ...item,
-        media_type: "movie",
-      }));
-      const tvResults = (tvData?.results || []).map((item) => ({
-        ...item,
-        media_type: "tv",
-      }));
-      let combined = [...movieResults, ...tvResults];
-      combined.sort((a, b) => {
-        if (b.vote_average !== a.vote_average) {
-          return b.vote_average - a.vote_average;
-        }
-        return b.popularity - a.popularity;
-      });
 
-      if (combined.length < 20) {
-        const fallbackMovieData = await fetchDataFromApi("/discover/movie", {
-          with_watch_providers: provider,
-          watch_region: "US",
-          sort_by: "popularity.desc",
-          "primary_release_date.lte": today,
-          "primary_release_date.gte": firstDayOfLastMonth,
-          page: 1,
-        });
-        const fallbackTvData = await fetchDataFromApi("/discover/tv", {
-          with_watch_providers: provider,
-          watch_region: "US",
-          sort_by: "popularity.desc",
-          "first_air_date.lte": today,
-          "first_air_date.gte": firstDayOfLastMonth,
-          with_status: "0|2",
-          page: 1,
-        });
-        const fallbackMovieResults = (fallbackMovieData?.results || []).map(
-          (item) => ({ ...item, media_type: "movie" })
+      try {
+        const [movieData, tvData] = await Promise.all([
+          fetchDataFromApi("/discover/movie", {
+            with_watch_providers: provider,
+            watch_region: "US",
+            with_watch_monetization_types: "flatrate",
+            sort_by: "popularity.desc",
+            "primary_release_date.lte": today,
+            "vote_count.gte": 50,
+            "vote_average.gte": 6,
+            page: 1,
+          }),
+          fetchDataFromApi("/discover/tv", {
+            with_watch_providers: provider,
+            watch_region: "US",
+            with_watch_monetization_types: "flatrate",
+            sort_by: "popularity.desc",
+            "first_air_date.lte": today,
+            "vote_count.gte": 30,
+            "vote_average.gte": 6,
+            page: 1,
+          }),
+        ]);
+
+        const movieResults = (movieData?.results || []).map((item) => ({
+          ...item,
+          media_type: "movie",
+        }));
+        const tvResults = (tvData?.results || []).map((item) => ({
+          ...item,
+          media_type: "tv",
+        }));
+
+        let allResults = [...movieResults, ...tvResults].sort(
+          (a, b) => (b.popularity || 0) - (a.popularity || 0),
         );
-        const fallbackTvResults = (fallbackTvData?.results || []).map(
-          (item) => ({ ...item, media_type: "tv" })
-        );
-        const allResults = [
-          ...combined,
-          ...fallbackMovieResults,
-          ...fallbackTvResults,
-        ];
+
+        if (allResults.length < 20) {
+          const [fbMovieData, fbTvData] = await Promise.all([
+            fetchDataFromApi("/discover/movie", {
+              with_watch_providers: provider,
+              watch_region: "US",
+              with_watch_monetization_types: "flatrate",
+              sort_by: "popularity.desc",
+              "primary_release_date.lte": today,
+              page: 1,
+            }),
+            fetchDataFromApi("/discover/tv", {
+              with_watch_providers: provider,
+              watch_region: "US",
+              with_watch_monetization_types: "flatrate",
+              sort_by: "popularity.desc",
+              "first_air_date.lte": today,
+              page: 1,
+            }),
+          ]);
+          const fbMovies = (fbMovieData?.results || []).map((item) => ({
+            ...item,
+            media_type: "movie",
+          }));
+          const fbTv = (fbTvData?.results || []).map((item) => ({
+            ...item,
+            media_type: "tv",
+          }));
+          allResults = [...allResults, ...fbMovies, ...fbTv];
+        }
+
         const uniqueResults = [];
         const seenIds = new Set();
         for (const item of allResults) {
-          if (!seenIds.has(item.id)) {
+          const uniqueKey = `${item.media_type}-${item.id}`;
+          if (!seenIds.has(uniqueKey)) {
             uniqueResults.push(item);
-            seenIds.add(item.id);
+            seenIds.add(uniqueKey);
           }
         }
-        combined = uniqueResults.slice(0, 20);
-      } else {
-        combined = combined.slice(0, 20);
+        if (!cancelled) {
+          setData(uniqueResults.slice(0, 20));
+        }
+      } catch (error) {
+        console.error("Error fetching watch providers:", error);
+        if (!cancelled) setData([]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setData(combined);
-      setLoading(false);
     };
     fetchData();
+    return () => {
+      cancelled = true;
+    };
   }, [provider]);
 
   const onTabChange = (tab) => {
     const selected = providers.find((p) => p.name === tab);
-    setProvider(selected.id);
+    if (selected?.id) setProvider(selected.id);
   };
 
   const tabData = providers.map((p) => p.name);

@@ -100,13 +100,16 @@ const correctSpelling = async (query) => {
     ],
   });
 
-  const prompt = `Correct any spelling mistakes in this movie/TV search query: "${trimmed}". If already valid, return it unchanged. Output only the query text.`;
+  const prompt = `Correct any spelling, typo, or grammar mistakes in this movie/TV/person search query: "${trimmed}". If already valid, return it unchanged. Output only the corrected query text without quotes.`;
 
   const promise = (async () => {
     try {
       const result = await model.generateContent(prompt);
       const response = await result.response;
-      const corrected = response.text().trim();
+      const corrected = response
+        .text()
+        .trim()
+        .replace(/^["']|["']$/g, "");
       const finalResult = corrected || trimmed;
 
       try {

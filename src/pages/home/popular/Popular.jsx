@@ -16,7 +16,7 @@ const Popular = () => {
   return (
     <div className="carouselSection popularSection">
       <ContentWrapper>
-        <span className="carouselTitle">Whats Popular</span>
+        <span className="carouselTitle">What's Popular</span>
         <SwitchTabs data={["Movies", "TV Shows"]} onTabChange={onTabChange} />
       </ContentWrapper>
       <Carousel data={data?.results} loading={loading} endpoint={endpoint} />

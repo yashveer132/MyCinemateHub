@@ -36,16 +36,21 @@ const MovieCard = ({
   showWatchedDate,
   onCardClick,
 }) => {
-  const { url } = useSelector((state) => state.home);
-  const { favorites, watchLater, watched } = useSelector((state) => state.user);
+  const { url } = useSelector((state) => state.home || {});
+  const {
+    favorites = [],
+    watchLater = [],
+    watched = [],
+  } = useSelector((state) => state.user || {});
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [showActions, setShowActions] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
 
-  const posterUrl = data.poster_path
-    ? url.poster + data.poster_path
-    : PosterFallback;
+  const posterUrl =
+    data.poster_path && url?.poster
+      ? url.poster + data.poster_path
+      : PosterFallback;
 
   const movieData = {
     id: data.id,
@@ -198,9 +203,12 @@ const MovieCard = ({
           <span className="date">
             {showWatchedDate && data.watchedAt
               ? `Watched ${dayjs(data.watchedAt).format("MMM D, YYYY")}`
-              : dayjs(data.release_date || data.first_air_date).format(
-                  "MMM D, YYYY",
-                )}
+              : (data.release_date || data.first_air_date) &&
+                  dayjs(data.release_date || data.first_air_date).isValid()
+                ? dayjs(data.release_date || data.first_air_date).format(
+                    "MMM D, YYYY",
+                  )
+                : "TBA"}
           </span>
         </div>
       </div>

@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { FaFilm, FaTv, FaChevronRight } from "react-icons/fa";
+import {
+  FaFilm,
+  FaTv,
+  FaChevronRight,
+  FaMagic,
+  FaBalanceScale,
+  FaTrophy,
+  FaDice,
+  FaUsers,
+} from "react-icons/fa";
 import "./style.scss";
 import useFetch from "../../../hooks/useFetch";
 import Img from "../../../components/lazyLoadImage/Img";
@@ -66,7 +75,7 @@ const HeroBanner = () => {
 
       const item = combinedData.results[randomIndex];
       const bg = item?.backdrop_path;
-      setBackground(bg ? url.backdrop + bg : "");
+      setBackground(bg && url?.backdrop ? url.backdrop + bg : "");
       setCurrentItem(item || null);
 
       recentIndicesRef.current.push(randomIndex);
@@ -82,18 +91,33 @@ const HeroBanner = () => {
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [combinedData, url.backdrop]);
+  }, [combinedData, url?.backdrop]);
 
-  const clickMeHandle = (e) => {
-    if (query.length > 0) {
-      navigate(`/search/${query}`);
-    }
+  const executeSearch = () => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    navigate(`/search/${encodeURIComponent(trimmed)}`);
   };
 
   const searchQueryHandle = (event) => {
-    if (event.key === "Enter" && query.length > 0) {
-      navigate(`/search/${query}`);
+    if (event.key === "Enter") {
+      executeSearch();
     }
+  };
+
+  const handleSurpriseMe = () => {
+    const pool = combinedData?.results || [];
+    if (pool.length === 0) {
+      navigate("/explore/movie");
+      return;
+    }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const type =
+      pick.media_type === "tv" ||
+        (!pick.media_type && (pick.first_air_date || (pick.name && !pick.title)))
+        ? "tv"
+        : "movie";
+    navigate(`/${type}/${pick.id}`);
   };
 
   const currentMediaType = currentItem
@@ -139,22 +163,70 @@ const HeroBanner = () => {
 
       <ContentWrapper>
         <div className="heroBannerContent">
-          <span className="title">Welcome</span>
-          <span className="subTitle">
-            Millions of movies, TV shows and people to discover
-          </span>
+          <h1 className="title">Discover. Compare. Binge Smarter.</h1>
+          <p className="subTitle">
+            Explore millions of movies, TV shows, cast, and streaming picks in
+            one place.
+          </p>
+
           <div className="searchContainer">
             <div className="searchContent">
               <div className="searchInput">
                 <input
                   type="text"
-                  placeholder="Search for a Movie or a TV show.."
+                  value={query}
+                  placeholder="Search for a movie, TV show, or person..."
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyUp={searchQueryHandle}
                 />
-                <button onClick={clickMeHandle}>Search</button>
+                <button type="button" onClick={executeSearch}>
+                  Search
+                </button>
               </div>
             </div>
+          </div>
+
+          <div className="heroQuickActions">
+            <button
+              type="button"
+              className="quickChip"
+              onClick={() => navigate("/ai-playlists")}
+            >
+              <FaMagic />
+              <span>Smart Playlists</span>
+            </button>
+            <button
+              type="button"
+              className="quickChip"
+              onClick={() => navigate("/compare")}
+            >
+              <FaBalanceScale />
+              <span>Compare Movies</span>
+            </button>
+            <button
+              type="button"
+              className="quickChip"
+              onClick={() => navigate("/searchPeople")}
+            >
+              <FaUsers />
+              <span>Explore People</span>
+            </button>
+            <button
+              type="button"
+              className="quickChip"
+              onClick={() => navigate("/top-movies")}
+            >
+              <FaTrophy />
+              <span>Top Rated</span>
+            </button>
+            <button
+              type="button"
+              className="quickChip surpriseChip"
+              onClick={handleSurpriseMe}
+            >
+              <FaDice />
+              <span>Surprise Me</span>
+            </button>
           </div>
         </div>
       </ContentWrapper>

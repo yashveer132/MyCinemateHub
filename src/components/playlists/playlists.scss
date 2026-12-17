@@ -536,10 +536,24 @@
 
 .playlistContentSection {
   .carousel {
-    overflow: hidden;
+    overflow: visible;
 
     .contentWrapper {
       padding: 0;
+    }
+
+    .carouselLeftNav {
+      left: 4px;
+      @media (min-width: 768px) {
+        left: -14px;
+      }
+    }
+
+    .carouselRighttNav {
+      right: 4px;
+      @media (min-width: 768px) {
+        right: -14px;
+      }
     }
 
     .carouselItems,

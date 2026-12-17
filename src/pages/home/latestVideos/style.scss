@@ -49,10 +49,15 @@
     .carouselItems {
       display: flex;
       gap: 10px;
-      overflow-y: hidden;
-      margin-right: -20px;
-      margin-left: -20px;
-      padding: 0 20px;
+      overflow: hidden;
+      margin-right: -15px;
+      margin-left: -15px;
+      padding: 0 15px;
+      @include xs {
+        margin-right: -20px;
+        margin-left: -20px;
+        padding: 0 20px;
+      }
       @include md {
         gap: 20px;
         overflow: hidden;
@@ -99,13 +104,25 @@
   .carouselItems {
     display: flex;
     gap: 10px;
+    overflow-x: auto;
     overflow-y: hidden;
-    margin-right: -20px;
-    margin-left: -20px;
-    padding: 0 20px;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+    margin-right: -15px;
+    margin-left: -15px;
+    padding: 0 15px;
+    @include xs {
+      margin-right: -20px;
+      margin-left: -20px;
+      padding: 0 20px;
+    }
     @include md {
       gap: 20px;
-      overflow: hidden;
+      overflow-x: auto;
+      overflow-y: hidden;
       margin: 0;
       padding: 0;
     }

@@ -63,7 +63,7 @@ const LatestVideos = () => {
             if (trailers.length > 0) {
               bestVideo =
                 trailers.find((v) =>
-                  v.name.toLowerCase().includes("official trailer")
+                  v.name?.toLowerCase().includes("official trailer")
                 ) ||
                 trailers.find((v) => v.type === "Trailer") ||
                 trailers.find((v) => v.type === "Teaser") ||

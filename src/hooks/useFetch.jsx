@@ -12,19 +12,26 @@ const useFetch = (url) => {
       setError(null);
       return;
     }
+    let cancelled = false;
     setLoading("loading...");
     setData(null);
     setError(null);
 
     fetchDataFromApi(url)
       .then((res) => {
+        if (cancelled) return;
         setLoading(false);
         setData(res);
       })
-      .catch((err) => {
+      .catch(() => {
+        if (cancelled) return;
         setLoading(false);
         setError("Something went wrong!");
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [url]);
 
   return { data, loading, error };

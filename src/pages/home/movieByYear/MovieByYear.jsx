@@ -99,6 +99,7 @@ const MovieByYear = () => {
       setData({ results: topMovies });
     } catch (error) {
       console.error("❌ Error fetching movies by year:", error);
+      setData({ results: [] });
     } finally {
       setLoading(false);
     }

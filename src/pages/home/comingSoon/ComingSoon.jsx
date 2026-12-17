@@ -19,63 +19,33 @@ const ComingSoon = () => {
       const sixMonthsFromNow = dayjs().add(6, "month").format("YYYY-MM-DD");
 
       try {
-        let allResults = [];
+        const isMovie = endpoint === "movie";
+        const apiPath = isMovie ? "/discover/movie" : "/discover/tv";
+        const dateFilter = isMovie
+          ? {
+              "primary_release_date.gte": today,
+              "primary_release_date.lte": sixMonthsFromNow,
+            }
+          : {
+              "first_air_date.gte": today,
+              "first_air_date.lte": sixMonthsFromNow,
+            };
 
-        if (endpoint === "movie") {
-          const page1 = await fetchDataFromApi("/discover/movie", {
-            sort_by: "popularity.desc",
-            "primary_release_date.gte": today,
-            "primary_release_date.lte": sixMonthsFromNow,
-            page: 1,
-          });
+        const [page1, page2, page3] = await Promise.all(
+          [1, 2, 3].map((page) =>
+            fetchDataFromApi(apiPath, {
+              sort_by: "popularity.desc",
+              ...dateFilter,
+              page,
+            }),
+          ),
+        );
 
-          const page2 = await fetchDataFromApi("/discover/movie", {
-            sort_by: "popularity.desc",
-            "primary_release_date.gte": today,
-            "primary_release_date.lte": sixMonthsFromNow,
-            page: 2,
-          });
-
-          const page3 = await fetchDataFromApi("/discover/movie", {
-            sort_by: "popularity.desc",
-            "primary_release_date.gte": today,
-            "primary_release_date.lte": sixMonthsFromNow,
-            page: 3,
-          });
-
-          allResults = [
-            ...(page1?.results || []),
-            ...(page2?.results || []),
-            ...(page3?.results || []),
-          ];
-        } else {
-          const page1 = await fetchDataFromApi("/discover/tv", {
-            sort_by: "popularity.desc",
-            "first_air_date.gte": today,
-            "first_air_date.lte": sixMonthsFromNow,
-            page: 1,
-          });
-
-          const page2 = await fetchDataFromApi("/discover/tv", {
-            sort_by: "popularity.desc",
-            "first_air_date.gte": today,
-            "first_air_date.lte": sixMonthsFromNow,
-            page: 2,
-          });
-
-          const page3 = await fetchDataFromApi("/discover/tv", {
-            sort_by: "popularity.desc",
-            "first_air_date.gte": today,
-            "first_air_date.lte": sixMonthsFromNow,
-            page: 3,
-          });
-
-          allResults = [
-            ...(page1?.results || []),
-            ...(page2?.results || []),
-            ...(page3?.results || []),
-          ];
-        }
+        const allResults = [
+          ...(page1?.results || []),
+          ...(page2?.results || []),
+          ...(page3?.results || []),
+        ];
 
         const uniqueResults = Array.from(
           new Map(allResults.map((item) => [item.id, item])).values(),
