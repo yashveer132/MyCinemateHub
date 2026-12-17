@@ -49,10 +49,10 @@ const WatchProvidersPage = () => {
           const sortedMovie =
             selectedRegion !== "US"
               ? [...movieRes.results].sort((a, b) => {
-                  const aUs = a.display_priorities?.US || 0;
-                  const bUs = b.display_priorities?.US || 0;
-                  return bUs - aUs;
-                })
+                const aUs = a.display_priorities?.US || 0;
+                const bUs = b.display_priorities?.US || 0;
+                return bUs - aUs;
+              })
               : movieRes.results;
           setMovieProviders(sortedMovie);
         }
@@ -60,10 +60,10 @@ const WatchProvidersPage = () => {
           const sortedTv =
             selectedRegion !== "US"
               ? [...tvRes.results].sort((a, b) => {
-                  const aUs = a.display_priorities?.US || 0;
-                  const bUs = b.display_priorities?.US || 0;
-                  return bUs - aUs;
-                })
+                const aUs = a.display_priorities?.US || 0;
+                const bUs = b.display_priorities?.US || 0;
+                return bUs - aUs;
+              })
               : tvRes.results;
           setTvProviders(sortedTv);
         }
@@ -174,7 +174,7 @@ const WatchProvidersPage = () => {
     return (
       <div className="watchProvidersPage">
         <ContentWrapper>
-          <Spinner />
+          <Spinner initial={true} />
         </ContentWrapper>
       </div>
     );
@@ -235,9 +235,8 @@ const WatchProvidersPage = () => {
             {paginatedProviders.map((provider) => (
               <div
                 key={provider.provider_id}
-                className={`providerCard ${
-                  selectedProvider === provider.provider_id ? "selected" : ""
-                }`}
+                className={`providerCard ${selectedProvider === provider.provider_id ? "selected" : ""
+                  }`}
                 onClick={() => onProviderSelect(provider.provider_id)}
               >
                 <img

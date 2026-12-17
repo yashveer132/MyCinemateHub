@@ -18,12 +18,6 @@ import Spinner from "../../components/spinner/Spinner";
 import avatar from "../../assets/avatar.png";
 import noResults from "../../assets/no-results.png";
 
-const mediaFocusData = [
-  { value: "all", label: "✨ All Stars" },
-  { value: "movie", label: "🎬 Movie Stars" },
-  { value: "tv", label: "📺 TV Stars" },
-];
-
 const acclaimData = [
   { value: "all", label: "Any Rating" },
   { value: "7.5", label: "★ 7.5+ Acclaimed" },
@@ -46,9 +40,7 @@ const sortByData = [
 const SearchPeople = () => {
   const [data, setData] = useState(null);
   const [popularData, setPopularData] = useState(null);
-  const [trendingPeople, setTrendingPeople] = useState([]);
   const [department, setDepartment] = useState("all");
-  const [mediaFocus, setMediaFocus] = useState("all");
   const [minRating, setMinRating] = useState("all");
   const [gender, setGender] = useState("all");
   const [sortBy, setSortBy] = useState("popularity");
@@ -77,15 +69,6 @@ const SearchPeople = () => {
     } else {
       if (!popularData) {
         fetchPopularPeople();
-      }
-      if (trendingPeople.length === 0) {
-        fetchDataFromApi("/trending/person/week?page=1")
-          .then((res) => {
-            if (res?.results) {
-              setTrendingPeople(res.results.slice(0, 12));
-            }
-          })
-          .catch(() => { });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -305,12 +288,6 @@ const SearchPeople = () => {
       );
     }
 
-    if (mediaFocus !== "all") {
-      list = list.filter((p) =>
-        (p.known_for || []).some((w) => w.media_type === mediaFocus),
-      );
-    }
-
     if (minRating !== "all") {
       const threshold = parseFloat(minRating);
       list = list.filter((p) => getBestWorkRating(p) >= threshold);
@@ -331,7 +308,7 @@ const SearchPeople = () => {
     }
 
     return list;
-  }, [currentData?.results, department, mediaFocus, minRating, gender, sortBy]);
+  }, [currentData?.results, department, minRating, gender, sortBy]);
 
   return (
     <div className="searchPeoplePage">
@@ -417,16 +394,6 @@ const SearchPeople = () => {
 
         <div className="peopleControlsBar">
           <div className="deptPills">
-            {mediaFocusData.map((m) => (
-              <button
-                type="button"
-                key={m.value}
-                className={`deptPill ${mediaFocus === m.value ? "active" : ""}`}
-                onClick={() => setMediaFocus(m.value)}
-              >
-                {m.label}
-              </button>
-            ))}
             {availableDepartments.length > 1 &&
               availableDepartments.map((dept) => (
                 <button
@@ -499,39 +466,6 @@ const SearchPeople = () => {
             </div>
           </div>
         </div>
-
-        {!urlQuery && trendingPeople.length > 0 && (
-          <div className="trendingPeopleSection">
-            <div className="trendingHeading">🔥 Trending This Week</div>
-            <div className="trendingPeopleStrip">
-              {trendingPeople.map((tp) => (
-                <button
-                  type="button"
-                  key={`trend-${tp.id}`}
-                  className="trendingPersonChip"
-                  onClick={() => handlePersonClick(tp.id)}
-                >
-                  <div className="trendingAvatar">
-                    <Img
-                      src={
-                        tp.profile_path
-                          ? `https://image.tmdb.org/t/p/w185${tp.profile_path}`
-                          : avatar
-                      }
-                      alt={tp.name}
-                    />
-                  </div>
-                  <div className="trendingMeta">
-                    <span className="trendingName">{tp.name}</span>
-                    <span className="trendingDept">
-                      {tp.known_for_department || "Actor"}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {currentLoading && <Spinner initial={true} />}
         {!currentLoading && currentData && (

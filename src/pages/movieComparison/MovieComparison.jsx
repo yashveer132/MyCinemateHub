@@ -202,7 +202,7 @@ const MovieComparison = () => {
   if (loading1 || loading2) {
     return (
       <div className="movieComparison">
-        <Spinner />
+        <Spinner initial={true} />
       </div>
     );
   }
@@ -491,8 +491,8 @@ const MovieComparison = () => {
                   type="button"
                   key={d.id}
                   className={`directorName ${isSharedPerson(d.id, otherCrew.primary)
-                      ? "sharedDirector"
-                      : ""
+                    ? "sharedDirector"
+                    : ""
                     }`}
                   onClick={() => navigate(`/person/${d.id}`)}
                 >
@@ -557,8 +557,8 @@ const MovieComparison = () => {
               <span className="label">Revenue</span>
               <span
                 className={`value ${getWinner(movie.revenue, otherMovie.revenue) === 1
-                    ? "winner"
-                    : ""
+                  ? "winner"
+                  : ""
                   }`}
               >
                 {formatCurrency(movie.revenue)}
@@ -579,8 +579,8 @@ const MovieComparison = () => {
               <span className="label">ROI</span>
               <span
                 className={`value ${roi !== null && getWinner(roi, otherRoi ?? -9999) === 1
-                    ? "winner"
-                    : ""
+                  ? "winner"
+                  : ""
                   }`}
               >
                 {roi !== null ? `${roi > 0 ? "+" : ""}${roi}%` : "N/A"}
@@ -787,8 +787,8 @@ const MovieComparison = () => {
                 <div className="statValues">
                   <div
                     className={`statValue ${getWinner(awards1.nominations, awards2.nominations) === 1
-                        ? "winner"
-                        : ""
+                      ? "winner"
+                      : ""
                       }`}
                   >
                     {awards1.nominations}
@@ -804,8 +804,8 @@ const MovieComparison = () => {
                 <div className="statValues">
                   <div
                     className={`statValue ${getWinner(awards2.nominations, awards1.nominations) === 1
-                        ? "winner"
-                        : ""
+                      ? "winner"
+                      : ""
                       }`}
                   >
                     {awards2.nominations}

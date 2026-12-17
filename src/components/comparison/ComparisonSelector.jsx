@@ -119,7 +119,7 @@ const SearchSlot = ({
 
             {loading && (
                 <div className="slotLoading">
-                    <Spinner />
+                    <Spinner compact />
                 </div>
             )}
 

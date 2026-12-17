@@ -96,34 +96,14 @@ const SearchResult = () => {
   return (
     <div className="searchResultsPage">
       {loading && (
-        <div className="searchLoadingScreen">
-          <div className="loadingContent">
-            <div className="spinnerWrapper">
-              <svg className="spinnerIcon" viewBox="0 0 50 50">
-                <circle
-                  className="path"
-                  cx="25"
-                  cy="25"
-                  r="20"
-                  fill="none"
-                  strokeWidth="5"
-                ></circle>
-              </svg>
-              <div className="pulseRing"></div>
-            </div>
-            <div className="loadingStatus">
-              <h3 className="loadingTitle">Cinemate</h3>
-              <p className="loadingMessage">
-                {loadingStep === "spelling"
-                  ? "Analyzing search query spelling..."
-                  : "Retrieving relevant matches from TMDB..."}
-              </p>
-              <div className="progressBar">
-                <div className={`progressFill ${loadingStep}`} />
-              </div>
-            </div>
-          </div>
-        </div>
+        <Spinner
+          initial={true}
+          label={
+            loadingStep === "spelling"
+              ? "Analyzing search query spelling..."
+              : "Retrieving relevant matches from TMDB..."
+          }
+        />
       )}
       {!loading && (
         <ContentWrapper>

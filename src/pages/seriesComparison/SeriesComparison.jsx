@@ -344,7 +344,7 @@ const SeriesComparison = () => {
   if (loading1 || loading2) {
     return (
       <div className="seriesComparison">
-        <Spinner />
+        <Spinner initial={true} />
       </div>
     );
   }
@@ -619,8 +619,8 @@ const SeriesComparison = () => {
                   type="button"
                   key={c.id}
                   className={`creatorName ${isSharedPerson(c.id, otherCrew.primary)
-                      ? "sharedCreator"
-                      : ""
+                    ? "sharedCreator"
+                    : ""
                     }`}
                   onClick={() => navigate(`/person/${c.id}`)}
                 >
@@ -907,8 +907,8 @@ const SeriesComparison = () => {
                 <div className="statValues">
                   <div
                     className={`statValue ${getWinner(awards1.nominations, awards2.nominations) === 1
-                        ? "winner"
-                        : ""
+                      ? "winner"
+                      : ""
                       }`}
                   >
                     {awards1.nominations}
@@ -924,8 +924,8 @@ const SeriesComparison = () => {
                 <div className="statValues">
                   <div
                     className={`statValue ${getWinner(awards2.nominations, awards1.nominations) === 1
-                        ? "winner"
-                        : ""
+                      ? "winner"
+                      : ""
                       }`}
                   >
                     {awards2.nominations}
