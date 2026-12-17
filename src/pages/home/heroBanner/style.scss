@@ -133,7 +133,7 @@
     text-align: center;
     position: relative;
     z-index: 2;
-    max-width: 800px;
+    max-width: 860px;
     margin: 0 auto;
     padding-top: 0;
 
@@ -159,16 +159,18 @@
     }
 
     .subTitle {
-      font-size: clamp(13px, 2.2vw, 17px);
+      font-size: clamp(12.5px, 2.2vw, 16px);
       font-weight: 400;
       color: rgba(255, 255, 255, 0.85);
       margin-bottom: 18px;
       padding: 0 6px;
       line-height: 1.45;
-      max-width: 640px;
+      max-width: 100%;
 
       @include md {
         padding: 0;
+        font-size: clamp(12.5px, 1.35vw, 16px);
+        white-space: nowrap;
       }
     }
 

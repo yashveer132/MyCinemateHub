@@ -14,8 +14,8 @@ const Footer = () => {
             </Link>
             <p className="brandDescription">
               Your intelligent cinema companion. Explore films and series, craft
-              smart playlists, compare titles head-to-head, and uncover
-              personalized taste insights.
+              smart playlists, compare titles head-to-head, read community
+              discussions, and uncover personalized taste insights.
             </p>
           </div>
 

@@ -165,8 +165,8 @@ const HeroBanner = () => {
         <div className="heroBannerContent">
           <h1 className="title">Discover. Compare. Binge Smarter.</h1>
           <p className="subTitle">
-            Explore millions of movies, TV shows, cast, and streaming picks in
-            one place.
+            Explore movies, TV shows, cast, streaming picks, and community
+            discussions in one place.
           </p>
 
           <div className="searchContainer">

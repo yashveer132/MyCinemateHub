@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/Vite-4-purple" alt="Vite" />
   <img src="https://img.shields.io/badge/Redux-Toolkit-purple" alt="Redux Toolkit" />
   <img src="https://img.shields.io/badge/Sass-SCSS-pink" alt="Sass" />
-  <img src="https://img.shields.io/badge/Gemini%20AI-2.5%20Flash-blue" alt="Gemini AI" />
+  <img src="https://img.shields.io/badge/Gemini%20AI-3.5%20Flash%20Lite-blue" alt="Gemini AI" />
   <img src="https://img.shields.io/badge/Node.js-v18-green" alt="Node.js" />
 </p>
 
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  MyCinemateHub is a movie and TV series discovery platform that allows users to explore titles, analyze cast and crew careers, view aggregated ratings and community opinions, discover personalized taste insights, check historical awards, browse soundtracks, compare titles side-by-side, calculate series binge times, and more.
+  MyCinemateHub is a movie and TV series discovery platform that allows users to explore titles, craft hybrid Smart Playlists, analyze cast and crew careers, view aggregated ratings and Reddit/TMDb community discussions, discover personalized AI taste insights, check historical awards, browse soundtracks and interviews, compare titles side-by-side, calculate series binge times, and more.
 </p>
 
 ---
@@ -34,22 +34,23 @@
 
 <h2 align="center">💡 Why MyCinemateHub?</h2>
 
-Most movie platforms help you find content. MyCinemateHub helps you understand your relationship with cinema. 
+Most movie platforms help you find content. MyCinemateHub helps you understand your relationship with cinema.
 
 Instead of just listing titles, it functions as a comprehensive product by combining:
-* **Discovery**: Seamless browsing and search for movies and TV series.
-* **Analytics**: Interactive, data-driven charts that map out user watch patterns and creator career trends.
-* **AI Taste Modeling**: AI-assisted profiling of user viewing habits to explain their personal taste.
-* **Community Opinions**: Community discussions and feedback aggregated from Reddit.
+* **Discovery**: Seamless browsing, multi-filter exploration, and typo-tolerant search for movies, TV series, and people.
+* **Smart Playlists Studio**: Hybrid deterministic + AI mood, era, runtime, and provider-based playlist builder with live analytics and local saving.
+* **Analytics**: Interactive, data-driven charts that map out user watch patterns, title comparisons, and creator career trends.
+* **AI Taste Modeling**: AI-assisted profiling of user viewing habits to explain personal taste and surface tailored recommendations.
+* **Community Opinions**: Real community discussions, reviews, and threads aggregated from Reddit and TMDb.
 * **Streaming Availability**: Regional catalog lookups to show where titles can be streamed, rented, or bought.
 
 ### Tech Stack in Detail
 To achieve this, the project uses a focused, high-performance tech stack:
 * **UI & Component Layer**: Built with **React 18** and **Vite** for fast, modular rendering. Styled using **Sass (SCSS)** with structured mixins for fluid layouts, custom scrollbars, and glassmorphic components.
-* **Global State & Cache Orchestration**: Powered by **Redux Toolkit** to synchronize user lists, watch history, and search states across components.
-* **Generative Intelligence**: Powered by **Google Gemini 2.5 Flash** (via `@google/generative-ai`) for personalized taste analysis, custom recommendations, and AI-assisted search query correction.
-* **Cinematic & Community Data**: Integrates data streams from **TMDb** (core metadata), **OMDb** (IMDb, Rotten Tomatoes, and Metacritic ratings), **Reddit API** (social discussions), **Wikidata SPARQL** (award registries), and **YouTube Data API v3** (trailers, interviews, and soundtracks).
-* **Data Visualization**: Built with **Recharts** to generate interactive pie and bar graphs.
+* **Global State & Cache Orchestration**: Powered by **Redux Toolkit** to synchronize user lists (Favorites, Watch Later, Watched), ratings/reviews, and search states across components.
+* **Generative Intelligence**: Powered by **Google Gemini (`gemini-3.5-flash-lite`)** via `@google/generative-ai` for personalized taste analysis, hybrid Smart Playlist fallback parsing, and AI-assisted search spelling & grammar correction.
+* **Cinematic & Community Data**: Integrates data streams from **TMDb** (core metadata & reviews), **OMDb** (IMDb, Rotten Tomatoes, and Metacritic ratings), **Reddit API** (social discussions), **Wikidata SPARQL** (award registries), **Wikiquote** (memorable quotes), and **YouTube Data API v3** (trailers, interviews, and soundtracks).
+* **Data Visualization**: Built with **Recharts** to generate interactive pie, bar, and comparison charts.
 
 ---
 
@@ -69,123 +70,109 @@ graph TD
     EA -->|Updates State| RS
 ```
 
-### Unidirectional Data Flow:
+### Unidirectional Data Flow
 1. **User Interaction**: The user interacts with React UI components (e.g., clicking a movie card, opening a profile, or typing a query).
 2. **Component Layer**: React components read local state and dispatch actions to the Redux Store for globally shared states.
 3. **Redux Store**: Acts as the single source of truth, organizing lists (Favorites, Watch Later, Watched) and global UI states.
 4. **API Services Layer**: Manages outbound HTTP requests via Axios.
-5. **Cache Layer**: Before making external requests for ratings or awards, the services layer checks an in-memory cache (`Map`). On a hit, it immediately returns the data.
-6. **External APIs**: On a cache miss, the app queries the respective third-party API (Gemini, TMDb, OMDb, Reddit, Wikidata, YouTube), saves the response to the cache layer, and updates the Redux store to trigger a re-render.
+5. **Cache Layer**: Before making external requests for ratings, awards, trivia, or quotes, the services layer checks in-memory (`Map`) and `localStorage` caches. On a hit, it immediately returns the cached data.
+6. **External APIs**: On a cache miss, the app queries the respective third-party API (Gemini, TMDb, OMDb, Reddit, Wikidata, Wikiquote, YouTube), saves the response to cache, and updates state to trigger a re-render.
 
 ---
 
 <h2 align="center">🤖 Artificial Intelligence (AI) Integration</h2>
 
-Google Gemini API (using the `gemini-3.5-flash-lite` model) is integrated into the application to power personalized insights and improve search accuracy:
+Google Gemini API (`models/gemini-3.5-flash-lite`) is integrated into the application to power personalized insights, smart playlist fallback parsing, and search accuracy:
 
 ### 1. Personal Taste Profiler (Profile Page)
-* **History Evaluation**: When a user requests insights, the app compiles the user's watch data from favorites, watchlists, and watched titles and sends it to the Gemini API.
-* **Taste Summary**: The AI generates a custom, multi-sentence narrative summary of the user's movie and TV tastes.
-* **Taste Metrics**: Gemini analyzes and outputs structured profile metadata:
-  * **Vibes**: Identifies style themes (e.g., "mind-bending", "dark & gritty", "cozy").
-  * **Pacing & Diversity**: Estimates preferred pacing (slow-burn, balanced, fast-paced) and rates the user's genre diversity (narrow, mixed, broad).
-  * **Creator Leanings**: Highlights specific directors and actors the user frequently watches.
+* **History Evaluation**: Compiles the user's watch data from Favorites, Watch Later, and Watched titles and sends a structured summary to Gemini.
+* **Taste Summary**: Generates a custom narrative summary of the user's movie and TV preferences.
+* **Taste Metrics**: Outputs structured metadata including **Vibes**, **Pacing & Diversity**, and **Creator Leanings** (favorite directors/actors).
 
+### 2. Hybrid Smart Playlists Fallback (Smart Playlists Page)
+* **Zero-Call Instant Parser First**: Resolves genres, moods, decades, runtimes, streaming providers, and cast/crew queries deterministically with 0 AI calls.
+* **Cached Gemini Fallback**: For abstract or ambiguous natural-language prompts, Gemini translates the query into structured TMDb discovery parameters (cached in `localStorage` for repeat queries).
 
-### 2. AI-Assisted Search Query Correction (Search Bar)
-* **Spelling Auto-Correction**: When a user searches for a title and the initial TMDb query returns no results, the app uses Gemini as a fallback to detect and correct spelling mistakes or typos in movie titles, show names, or actor names and automatically re-queries TMDb. This ensures users find the correct content even with imperfect inputs.
+### 3. AI-Assisted Search Correction (Search Bar)
+* **Spelling & Grammar Auto-Correction**: When an initial TMDb `/search/multi` query returns no results, Gemini automatically detects and corrects spelling, typo, and grammar mistakes in movie, TV, or person queries and re-queries TMDb.
 
 ---
 
 <h2 align="center">📖 Detailed Page Breakdown</h2>
 
 ### 1. Home Page
-A multi-section dashboard presenting various angles of content discovery:
-* **Interactive Hero Banner**: Features a search bar overlaid on random high-resolution backdrops from trending titles.
-* **Trending & Popular Sections**: Displays sliding carousels of top-trending and popular movies and shows, complete with toggle tabs to switch media types.
-* **Award Winners**: Prominently displays critically-acclaimed titles that have won major historical cinematic awards.
-* **Streaming Watch Providers**: Integrates local streaming platform hubs (e.g., Netflix, Prime Video, Disney+) directly on the homepage for quick access.
-* **Coming Soon**: Showcases upcoming releases with countdown parameters to build user anticipation.
-* **Movie Collections**: Curated film sets and franchise groupings (e.g., trilogies and cinematic universes).
-* **Latest Videos & Trailers**: A video gallery displaying the newest official trailers, teasers, and clips.
-* **Top Rated**: Showcases the highest critically-acclaimed titles in the database.
-* **Movie Length (Runtime Categories)**: Categorizes and displays films based on their running times (e.g., short films, standard duration, and long epics).
-* **Movies by Year**: Allows users to explore and browse historical film catalogues organized by specific release years.
+A streamlined discovery dashboard built for fast navigation:
+* **Interactive Hero Banner**: Compact hero with rotating high-resolution backdrops, a clickable featured-title pill, standard search bar, and quick-action discovery chips (**Smart Playlists**, **Compare Movies**, **Explore People**, **Top Rated**, and **Surprise Me**).
+* **Trending**: Day/Week trending movies carousel.
+* **Your Personal Shelf**: Conditionally appears when the user has saved **Watch Later** or **Favorites** items, with instant tabs and a link to My Profile.
+* **What's Streaming**: Subscription (`flatrate`) movies & TV shows across **Netflix**, **Prime Video**, **Disney+**, and **Apple TV+** with a link to Browse All Providers.
+* **Latest Trailers**: Official trailers, teasers, and clips for Movies (`Now Playing`) and TV Shows (`On The Air`) with inline YouTube playback.
+* **What's Popular**: Popular Movies and TV Shows carousel.
+* **Coming Soon**: Upcoming releases over the next 6 months sorted by release date and popularity.
+* **Top Rated**: Highest-rated Movies and TV Shows on TMDb.
+* **Movie Collections**: Curated film franchises and cinematic universes linking to dedicated Collection pages.
+* **Movies by Duration (`MovieLength`)**: Categorizes films into Short Films (<60m), Quick Watch (60–90m), Standard (90–150m), and Epic (150+m) with runtime verification.
+* **Movies by Year (`MovieByYear`)**: Browse top releases by year (2021–2026).
 
-### 2. Explore Page
-A comprehensive directory for searching and filtering content:
-* **Advanced Filters**: Dropdowns to filter by multiple genres, release dates, and sorting options (e.g., popularity, rating, release date).
-* **Infinite Scroll**: Utilizes infinite scrolling to load more content automatically, keeping the DOM light and performance smooth.
-* **Dual Categories**: Dedicated explore sections for both movies and TV series.
+### 2. Explore & Top Rated Pages
+* **Explore (`/explore/movie`, `/explore/tv`)**: Multi-genre filtering, sorting options (popularity, rating, release date), and infinite scroll.
+* **Top Movies & Top Shows (`/top-movies`, `/top-shows`)**: Dedicated top-rated rankings for movies and TV series.
 
-### 3. Movie & TV Details Page
-A comprehensive hub for a single title, integrating several specialized components:
-* **Consolidated Ratings**: Aggregates and displays scores from **TMDb**, **IMDb**, **Rotten Tomatoes**, and **Metacritic** on a single panel.
-* **Enriched Awards**: Displays major wins (Oscars, Golden Globes, Emmys) by combining OMDb summaries with real-time **Wikidata SPARQL** background queries.
-* **International Release Dates**: Displays a searchable, paginated list of release dates and ratings across different countries from TMDb.
-* **Soundtracks & Songs**: Connects to the **YouTube Data API v3** to surface official soundtracks, themes, and music videos.
-* **TV Series Binge Calculator**: Calculates the total running time of a TV series across all episodes and seasons, and estimates how long it takes to binge at different speeds (1x, 1.25x, 1.5x, 2x).
+### 3. Smart Playlists Studio (`/ai-playlists`)
+* **Curated & Live Shelves**: One-click Live Online, Movie, and Series playlists.
+* **Playlist Mixer & Analytics**: Filter by media type, mood, era, runtime, and watch provider; inspect playlist analytics; sort, shuffle, switch between Carousel and Queue Grid views, and save custom playlists locally.
 
-### 4. Person (People) Page
-A dedicated profile for actors, directors, and crew members:
-* **Biography & Media**: Full biographical details, birth/death dates, age calculator, and high-resolution photo galleries.
-* **Career Analytics**: Automatically calculates career metrics from the person's TMDb credits:
-  * **Career Span**: First work, most recent work, and total active years.
-  * **Success Rate**: The percentage of their filmography rated 7.0 or higher.
-  * **Genre & Active Decade Trends**: Identifies their most successful genres and most active decade.
-  * **Actor Character Types**: Evaluates common character roles they have played (e.g., detecting if they frequently play "detective", "villain", or "hero").
-* **Deterministic Career Timeline**: An algorithmically generated chronological career timeline built directly on the client side using TMDb credits data:
-  * **Career Debut**: Identifies and highlights their earliest project.
-  * **Global Blockbuster (Peak Popularity)**: Calculates and highlights their most popular project.
-  * **Critical Peak**: Highlights their highest-rated project (with a threshold of over 100 votes for accuracy).
-  * **Behind-the-Scenes Transition**: Tracks their transition to director, writer, or producer if they worked behind the camera.
+### 4. Search & People Discovery
+* **Global Search (`/search/:query`)**: Searches movies, TV shows, and people simultaneously, rendering a clickable **People** chip strip above the media grid plus AI spelling/grammar fallback.
+* **People Directory (`/searchPeople`)**: Search actors, directors, and crew members and browse trending personalities.
 
-### 5. Profile & User Dashboard
-A personalized dashboard showcasing user habits and lists:
-* **List Management**: Quick tabs to view and manage user lists (Favorites, Watchlist, and Watched history).
-* **Statistics Section (Recharts)**: Visualizes user watching trends and analytics:
-  * **Genre Distribution**: Pie charts showing the user's favorite genres.
-  * **Watch Time Trends**: Breakdown of hours watched, release year distributions, and ratings.
-* **AI-Powered Insights Dashboard**: Contains the Gemini-powered taste profile summary and the custom recommendations carousel.
+### 5. Movie & TV Details Page (`/:mediaType/:id`)
+* **Consolidated Ratings**: Scores from **TMDb**, **IMDb**, **Rotten Tomatoes**, and **Metacritic** in one panel.
+* **Enriched Awards**: Major wins (Oscars, Golden Globes, Emmys) combining OMDb summaries with **Wikidata SPARQL** queries.
+* **Community & Trivia**: Aggregated **Reddit** discussions, **TMDb** reviews, **IMDb/TMDb Trivia**, and **Wikiquote** memorable quotes.
+* **Media, Cast & Streaming**: Official trailers, **YouTube** soundtracks & cast interviews (`/interviews/:mediaType/:id`), cast & crew carousels, image galleries, international release dates, translations, theatrical screenings, and regional watch providers.
+* **TV Series Binge Calculator**: Calculates total series runtime across seasons/episodes at 1x, 1.25x, 1.5x, and 2x playback speeds.
 
-### 6. Comparison Pages (Movie & TV)
-Enables side-by-side analysis of multiple titles:
-* **Statistical Comparison**: Renders comparison charts (using Recharts) of ratings, runtimes, and budgets.
-* **Detail Matrix**: Compares genres, release dates, casts, and platforms side-by-side to help users decide what to watch.
+### 6. Person Page (`/person/:id`)
+* **Biography & Media**: Full bio, age calculator, photo gallery, and filmography credits.
+* **Career Analytics & Timeline**: Calculates career span, success rate (`7.0+`), genre/decade trends, character archetypes, and an algorithmic career timeline (Debut, Global Blockbuster, Critical Peak, Behind-the-Scenes Transition).
 
-### 7. Watch Providers Page
-* **Stream/Rent/Buy Directory**: Queries regional streaming catalogs to show users where they can watch, rent, or buy titles in their country.
+### 7. Comparison Pages (`/compare`, `/series-comparison`)
+* **Side-by-Side Matrix & Charts**: Compare two movies or TV series head-to-head across ratings, runtimes, budgets/seasons, genres, cast, trailers, and shared DNA with Recharts visualizations and a verdict scorecard.
+
+### 8. Profile & User Dashboard (`/profile`)
+* **List Management**: Manage Favorites, Watch Later, Watched history, and personal reviews/ratings, with JSON data export.
+* **Statistics & AI Insights**: Recharts breakdowns (genre distribution, watch time, release years, ratings) alongside the Gemini-powered taste profile.
+
+### 9. Watch Providers & Collections (`/watch-providers`, `/collection/:id`)
+* **Watch Providers Directory**: Browse regional streaming, rent, and buy catalogs across countries and platforms.
+* **Collection Page**: Full franchise overview with included movies and combined stats.
 
 ---
 
 <h2 align="center">🔌 Third-Party API Integrations</h2>
 
-1. **TMDb (The Movie Database) API**: Core movie/TV metadata, cast details, trending lists, and images.
-2. **OMDb (Open Movie Database) API & IMDb**: Aggregated rating scores (IMDb, Rotten Tomatoes, Metacritic) and award summaries.
-3. **Reddit API**: Integrates community discussions and reviews from movie subreddits.
-4. **Wikidata SPARQL API**: Background queries for detailed historical award win records.
-5. **Google Gemini API**: Generative AI personalized user taste profile analytics, recommendations, and search spelling correction.
-6. **YouTube Data API v3 & Embedded Player**: Official trailer playback, cast interviews, and soundtracks.
+1. **TMDb (The Movie Database) API**: Core movie/TV metadata, cast/crew, collections, trending lists, watch providers, reviews, and images.
+2. **OMDb (Open Movie Database) API**: IMDb, Rotten Tomatoes, and Metacritic ratings and award summaries.
+3. **Reddit API**: Community discussions and threads from movie/TV subreddits.
+4. **Wikidata SPARQL & Wikiquote APIs**: Historical award win records and memorable quotes.
+5. **Google Gemini API**: Personalized taste profiling, hybrid Smart Playlist fallback, and search spelling/grammar correction.
+6. **YouTube Data API v3 & Embedded Player**: Official trailers, cast interviews, and soundtracks.
 
 ---
 
 <h2 align="center">⚡ Performance Optimizations</h2>
 
-### 1. Ratings & Awards Cache
-To prevent API rate-limiting and improve speed, the app caches ratings and award records in a JavaScript `Map`. Cached items are returned instantly, cutting down duplicate network requests.
+### 1. Multi-Layer Caching
+Ratings, awards, trivia, quotes, and AI responses are cached in memory (`Map`) and `localStorage` to prevent redundant network requests and avoid API rate limits.
 
 ### 2. Image Lazy Loading
-Uses `react-lazy-load-image-component` to defer loading posters and backdrops until they enter the viewport, saving network bandwidth and keeping scroll performance smooth.
+Uses `react-lazy-load-image-component` to defer loading posters and backdrops until they enter the viewport.
 
 ---
 
 <h2 align="center">📊 Data Sources Note</h2>
 
-MyCinemateHub aggregates information from:
-* **TMDb**: Movie and TV series metadata, casting information, and media assets.
-* **OMDb**: Multi-platform ratings (IMDb, Rotten Tomatoes, Metacritic).
-* **Reddit**: Community discussions and reviews.
-* **Wikidata**: Verified historical awards records (via SPARQL).
-* **YouTube**: Official trailers, cast interviews, and soundtracks.
+MyCinemateHub aggregates information from **TMDb**, **OMDb**, **Reddit**, **Wikidata**, **Wikiquote**, **YouTube**, and **Google Gemini**.
 
 *Note: Data availability and detail depth depend on third-party API coverage and uptime.*
