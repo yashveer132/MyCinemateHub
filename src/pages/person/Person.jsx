@@ -77,7 +77,7 @@ const Person = () => {
       (a, b) => (b.popularity || 0) - (a.popularity || 0),
     );
 
-    const tvShows = credits.cast.filter((item) => item.media_type === "tv");
+    const tvShows = (credits.cast || []).filter((item) => item.media_type === "tv");
     const uniqueTVShows = Array.from(
       new Map(tvShows.map((item) => [item.id, item])).values(),
     );
@@ -817,12 +817,14 @@ const Person = () => {
               );
             })()}
 
-          <CareerTimeline
-            actorName={person?.name}
-            biography={person?.biography}
-            credits={credits}
-            imdbId={externalIds?.imdb_id}
-          />
+          {person && (
+            <CareerTimeline
+              actorName={person?.name}
+              biography={person?.biography}
+              credits={credits}
+              imdbId={externalIds?.imdb_id}
+            />
+          )}
 
           {images && images.profiles && images.profiles.length > 0 && (
             <div className="imagesSection">

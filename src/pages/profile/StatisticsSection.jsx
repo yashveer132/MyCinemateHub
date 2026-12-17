@@ -144,9 +144,9 @@ const writeRuntimeCache = (cache) => {
   } catch { }
 };
 
-const StatisticsSection = ({ favorites, watched }) => {
+const StatisticsSection = ({ favorites = [], watched = [] }) => {
   const [showMoreCharts, setShowMoreCharts] = useState(false);
-  const allItems = useMemo(() => [...watched], [watched]);
+  const allItems = useMemo(() => (Array.isArray(watched) ? [...watched] : []), [watched]);
 
   const [runtimeData, setRuntimeData] = useState(() => readRuntimeCache());
   const [runtimeLoading, setRuntimeLoading] = useState(false);

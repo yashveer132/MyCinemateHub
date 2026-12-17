@@ -789,7 +789,7 @@ const isCommonAdjective = (word) => {
 };
 
 export const applyNegativeFilters = (parsedResult) => {
-  if (parsedResult.negativeKeywords.length === 0) return parsedResult;
+  if (!parsedResult?.negativeKeywords?.length) return parsedResult;
 
   const genreMapToUse =
     parsedResult.mediaType === "tv" ? TV_GENRE_KEYWORDS : GENRE_KEYWORDS;

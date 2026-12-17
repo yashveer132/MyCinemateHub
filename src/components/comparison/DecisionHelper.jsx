@@ -27,6 +27,8 @@ const DecisionHelper = ({
 }) => {
     const [priority, setPriority] = useState("balanced");
 
+    if (!item1 || !item2) return null;
+
     const title1 = item1.title || item1.name;
     const title2 = item2.title || item2.name;
 

@@ -48,7 +48,9 @@ const BingeCalculator = ({ showId, showData }) => {
         const seasonsDetails = await Promise.all(seasonPromises);
 
         const fallbackRuntime = showData?.episode_run_time?.[0] || 0;
-        const processedSeasons = seasonsDetails.map((seasonDetail) => {
+        const processedSeasons = seasonsDetails
+          .filter(Boolean)
+          .map((seasonDetail) => {
           const episodes = seasonDetail.episodes || [];
           const totalRuntime = episodes.reduce((sum, episode) => {
             return sum + (episode.runtime || fallbackRuntime);
@@ -355,12 +357,12 @@ const BingeCalculator = ({ showId, showData }) => {
                 <div
                   className="progressBar"
                   style={{
-                    width: `${(season.totalMinutes / totalMinutes) * 100}%`,
+                    width: `${totalMinutes > 0 ? (season.totalMinutes / totalMinutes) * 100 : 0}%`,
                   }}
                 ></div>
               </div>
               <div className="seasonPercentage">
-                {((season.totalMinutes / totalMinutes) * 100).toFixed(1)}% of
+                {totalMinutes > 0 ? ((season.totalMinutes / totalMinutes) * 100).toFixed(1) : "0.0"}% of
                 total
               </div>
             </div>

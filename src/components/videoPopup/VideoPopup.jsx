@@ -11,11 +11,12 @@ const VideoPopup = ({ show, setShow, videoId, setVideoId, movieData }) => {
     setVideoId(null);
   };
 
-  const backdropUrl = movieData?.backdrop_path
-    ? url.backdrop + movieData.backdrop_path
-    : movieData?.poster_path
-      ? url.poster + movieData.poster_path
-      : "";
+  const backdropUrl =
+    movieData?.backdrop_path && url?.backdrop
+      ? url.backdrop + movieData.backdrop_path
+      : movieData?.poster_path && url?.poster
+        ? url.poster + movieData.poster_path
+        : "";
 
   return (
     <div className={`videoPopup ${show ? "visible" : ""}`}>

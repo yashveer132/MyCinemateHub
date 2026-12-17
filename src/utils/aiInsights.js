@@ -146,7 +146,10 @@ export const computeInsightsInput = (
   watchLater = [],
   watched = [],
 ) => {
-  const all = [...favorites, ...watchLater, ...watched];
+  const safeFav = Array.isArray(favorites) ? favorites.filter(Boolean) : [];
+  const safeWatchLater = Array.isArray(watchLater) ? watchLater.filter(Boolean) : [];
+  const safeWatched = Array.isArray(watched) ? watched.filter(Boolean) : [];
+  const all = [...safeFav, ...safeWatchLater, ...safeWatched];
   const uniqueAll = uniqueById(all);
 
   let movieCount = 0;
@@ -167,9 +170,9 @@ export const computeInsightsInput = (
 
   return {
     counts: {
-      favorites: favorites.length,
-      watchLater: watchLater.length,
-      watched: watched.length,
+      favorites: safeFav.length,
+      watchLater: safeWatchLater.length,
+      watched: safeWatched.length,
     },
     mediaSplit: { movie: movieCount, tv: tvCount },
     averageRating:
@@ -177,9 +180,9 @@ export const computeInsightsInput = (
     topGenresById: topGenres,
     topGenresByName: topGenres.map((id) => GENRE_ID_TO_NAME[id] || String(id)),
     topEras: computeEraBreakdown(uniqueAll),
-    favoritesSample: summarizeItems(favorites, 10),
-    watchedSample: summarizeItems(watched, 10),
-    watchLaterSample: summarizeItems(watchLater, 6),
+    favoritesSample: summarizeItems(safeFav, 10),
+    watchedSample: summarizeItems(safeWatched, 10),
+    watchLaterSample: summarizeItems(safeWatchLater, 6),
   };
 };
 
@@ -275,9 +278,13 @@ export const getAIInsightsWithRecommendations = async (
       }
 
       const ownedKeys = new Set(
-        [...favorites, ...watchLater, ...watched].map(
-          (m) => `${inferMediaType(m)}_${m.id}`,
-        ),
+        [
+          ...(Array.isArray(favorites) ? favorites : []),
+          ...(Array.isArray(watchLater) ? watchLater : []),
+          ...(Array.isArray(watched) ? watched : []),
+        ]
+          .filter(Boolean)
+          .map((m) => `${inferMediaType(m)}_${m.id}`),
       );
       const recommended = uniqueById(results)
         .filter((r) => !ownedKeys.has(`${inferMediaType(r)}_${r.id}`))

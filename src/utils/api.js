@@ -150,7 +150,7 @@ export const clearImdbRatingsCache = () => {
   imdbRatingsCache.clear();
   try {
     localStorage.removeItem("imdb_ratings_cache");
-  } catch (e) {}
+  } catch (e) { }
 };
 
 export const fetchDataFromApi = async (url, params) => {
@@ -296,9 +296,8 @@ export const getFallbackResults = async (query, mediaType = "movie") => {
       if (result?.results?.length > 0) {
         const strategyDescription =
           matchedGenres.length > 0
-            ? `Showing ${
-                matchedGenres.length > 1 ? "multi-genre" : "genre"
-              } results for "${query}"`
+            ? `Showing ${matchedGenres.length > 1 ? "multi-genre" : "genre"
+            } results for "${query}"`
             : `Showing results for "${query}"`;
         result.fallbackMessage = strategyDescription;
         return result;
@@ -306,6 +305,7 @@ export const getFallbackResults = async (query, mediaType = "movie") => {
     }
 
     const result = await fetchDataFromApi(popularEndpoint);
+    if (!result) return null;
     result.fallbackMessage =
       "No specific matches found. Here are some popular " +
       (mediaType === "tv" ? "TV shows" : "movies") +

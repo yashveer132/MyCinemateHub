@@ -1,19 +1,22 @@
 export const getUserStats = (userState) => {
-  const { favorites, watchLater, watched } = userState;
+  const { favorites = [], watchLater = [], watched = [] } = userState || {};
+  const safeFav = Array.isArray(favorites) ? favorites : [];
+  const safeWatchLater = Array.isArray(watchLater) ? watchLater : [];
+  const safeWatched = Array.isArray(watched) ? watched : [];
 
   return {
-    totalItems: favorites.length + watchLater.length + watched.length,
-    favoriteGenres: getMostFrequentGenres(favorites),
-    watchTime: estimateWatchTime([...watchLater, ...watched]),
-    recentActivity: getRecentActivity(userState),
+    totalItems: safeFav.length + safeWatchLater.length + safeWatched.length,
+    favoriteGenres: getMostFrequentGenres(safeFav),
+    watchTime: estimateWatchTime([...safeWatchLater, ...safeWatched]),
+    recentActivity: getRecentActivity({ favorites: safeFav, watchLater: safeWatchLater, watched: safeWatched }),
   };
 };
 
-const getMostFrequentGenres = (movies) => {
+const getMostFrequentGenres = (movies = []) => {
   const genreCount = {};
 
-  movies.forEach((movie) => {
-    if (movie.genre_ids) {
+  (Array.isArray(movies) ? movies : []).forEach((movie) => {
+    if (movie?.genre_ids) {
       movie.genre_ids.forEach((genreId) => {
         genreCount[genreId] = (genreCount[genreId] || 0) + 1;
       });
@@ -26,8 +29,9 @@ const getMostFrequentGenres = (movies) => {
     .map(([genreId]) => parseInt(genreId));
 };
 
-const estimateWatchTime = (movies) => {
-  const totalMinutes = movies.reduce((total, movie) => {
+const estimateWatchTime = (movies = []) => {
+  const totalMinutes = (Array.isArray(movies) ? movies : []).reduce((total, movie) => {
+    if (!movie) return total;
     return total + (movie.media_type === "tv" ? 45 : 120);
   }, 0);
 
@@ -36,8 +40,12 @@ const estimateWatchTime = (movies) => {
 };
 
 const getRecentActivity = (userState) => {
-  const { favorites, watchLater, watched } = userState;
-  return [...favorites, ...watchLater, ...watched].slice(-5);
+  const { favorites = [], watchLater = [], watched = [] } = userState || {};
+  return [
+    ...(Array.isArray(favorites) ? favorites : []),
+    ...(Array.isArray(watchLater) ? watchLater : []),
+    ...(Array.isArray(watched) ? watched : []),
+  ].slice(-5);
 };
 
 export const getEmptyStateConfig = (type) => {
@@ -82,9 +90,8 @@ export const exportUserData = (userState) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `cinemate-profile-${
-    new Date().toISOString().split("T")[0]
-  }.json`;
+  a.download = `cinemate-profile-${new Date().toISOString().split("T")[0]
+    }.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

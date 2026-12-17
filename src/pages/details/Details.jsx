@@ -32,9 +32,26 @@ const Details = () => {
     `/${mediaType}/${id}/watch/providers`,
   );
   const { data: reviews } = useFetch(`/${mediaType}/${id}/reviews`);
-  const { data: details, loading: detailsLoading } = useFetch(
+  const { data: details, loading: detailsLoading, error: detailsError } = useFetch(
     `/${mediaType}/${id}?append_to_response=external_ids,images`,
   );
+
+  if (!detailsLoading && (detailsError || !details)) {
+    return (
+      <div style={{ minHeight: "70vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "80px 20px", textAlign: "center", color: "#fff" }}>
+        <h2 style={{ fontSize: "24px", marginBottom: "12px" }}>Title Not Found</h2>
+        <p style={{ color: "rgba(255,255,255,0.65)", marginBottom: "24px", maxWidth: "420px" }}>
+          We couldn't load details for this title. It may not exist or TMDB is temporarily unavailable.
+        </p>
+        <button
+          onClick={() => navigate("/")}
+          style={{ padding: "10px 24px", borderRadius: "8px", border: "none", background: "var(--gradient)", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
 
   const getOfficialTrailer = (results) => {
     if (!results || !results.length) return null;

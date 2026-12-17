@@ -18,6 +18,8 @@ const ChartsSection = ({ data, mediaType }) => {
     });
   }
 
+  if (genresData.length === 0 && !(data?.vote_average > 0)) return null;
+
   return (
     <div className="chartsSection">
       <ContentWrapper>

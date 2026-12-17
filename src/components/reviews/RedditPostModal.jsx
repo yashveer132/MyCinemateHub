@@ -19,10 +19,10 @@ const RedditPostModal = ({ post, onClose }) => {
     setLoading(true);
     try {
       const result = await getPostDetails(post.subreddit, post.id);
-      if (result.comments) {
+      if (result?.comments) {
         setComments(result.comments);
       } else {
-        setError(result.error);
+        setError(result?.error || "Failed to load post comments");
       }
     } catch (err) {
       setError(err.message);
@@ -118,6 +118,10 @@ const RedditPostModal = ({ post, onClose }) => {
       </div>
     );
   };
+
+  if (!post) {
+    return null;
+  }
 
   if (loading) {
     return (

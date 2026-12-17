@@ -50,9 +50,9 @@ const Interviews = () => {
             searchPodcasts(title),
           ]);
 
-        setInterviews(interviewResults);
-        setBts(btsResults);
-        setPodcasts(podcastResults);
+        setInterviews(Array.isArray(interviewResults) ? interviewResults : []);
+        setBts(Array.isArray(btsResults) ? btsResults : []);
+        setPodcasts(Array.isArray(podcastResults) ? podcastResults : []);
       } catch (error) {
         console.error("Error loading videos:", error);
       } finally {
@@ -127,7 +127,7 @@ const Interviews = () => {
             )}
             <div className="headerText">
               <h1 className="pageTitle">
-                {data?.title || data?.name || "Loading..."}
+                {data?.title || data?.name || (loading ? "Loading..." : "Title Not Found")}
               </h1>
               <p className="pageSubtitle">
                 🎤 Interviews, Behind-the-Scenes & Podcasts

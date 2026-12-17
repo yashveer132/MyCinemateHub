@@ -46,7 +46,7 @@ const ReleaseDatesSection = ({ id }) => {
 
   const allCountries = useMemo(() => {
     if (!data?.results) return [];
-    let filtered = data.results;
+    let filtered = [...data.results];
 
     if (searchTerm.trim()) {
       const term = searchTerm.toLowerCase().trim();
@@ -150,9 +150,9 @@ const ReleaseDatesSection = ({ id }) => {
                                 </div>
                                 <div className="releaseDetails">
                                   <div className="releaseDate">
-                                    {dayjs(release.release_date).format(
-                                      "MMM D, YYYY"
-                                    )}
+                                    {release.release_date && dayjs(release.release_date).isValid()
+                                      ? dayjs(release.release_date).format("MMM D, YYYY")
+                                      : "TBA"}
                                   </div>
                                   {release.certification && (
                                     <div className="certification">

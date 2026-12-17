@@ -47,6 +47,8 @@ const MovieCard = ({
   const [showActions, setShowActions] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
 
+  if (!data) return null;
+
   const posterUrl =
     data.poster_path && url?.poster
       ? url.poster + data.poster_path

@@ -18,9 +18,10 @@ const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview, releaseDate }
   };
 
   const getLimitedContent = (content, id) => {
-    const words = content.split(" ");
+    const safeContent = content || "";
+    const words = safeContent.split(" ");
     if (words.length <= TMDB_WORD_LIMIT || expandedReviewIds.includes(id)) {
-      return content;
+      return safeContent;
     }
     return words.slice(0, TMDB_WORD_LIMIT).join(" ") + "...";
   };
@@ -55,7 +56,7 @@ const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview, releaseDate }
         ? new Date(releaseDate).getFullYear()
         : null;
       const result = await searchRelatedPosts(mediaTitle, mediaType, releaseYear);
-      if (result.posts) {
+      if (result?.posts) {
         setRedditReviews(result.posts);
       }
     } catch (error) {
@@ -130,7 +131,7 @@ const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview, releaseDate }
                       <div className="avatar">
                         <Img
                           src={
-                            review.author_details.avatar_path
+                            review.author_details?.avatar_path && url?.profile
                               ? url.profile + review.author_details.avatar_path
                               : avatar
                           }
@@ -139,7 +140,7 @@ const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview, releaseDate }
                       <div className="info">
                         <div className="name">{review.author}</div>
                         <div className="meta">
-                          {review.author_details.rating && (
+                          {review.author_details?.rating && (
                             <span className="rating">
                               ⭐ {review.author_details.rating}/10
                             </span>
@@ -149,7 +150,7 @@ const Reviews = ({ data, mediaType, mediaId, mediaTitle, overview, releaseDate }
                       </div>
                     </div>
                     <div className="content">{limitedContent}</div>
-                    {review.content.split(" ").length > TMDB_WORD_LIMIT && (
+                    {(review.content || "").split(" ").length > TMDB_WORD_LIMIT && (
                       <div
                         style={{
                           display: "flex",

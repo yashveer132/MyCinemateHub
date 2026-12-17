@@ -159,7 +159,7 @@ const Crew = ({ data, loading }) => {
             )}
             <div className="listItems" ref={carouselContainer}>
               {keyCrew.map((member) => {
-                const imgUrl = member.profile_path
+                const imgUrl = member.profile_path && url?.profile
                   ? url.profile + member.profile_path
                   : avatar;
                 return (

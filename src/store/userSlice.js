@@ -14,10 +14,11 @@ const loadFromLocalStorage = (key, defaultValue = []) => {
     if (!item) return defaultValue;
 
     const parsed = JSON.parse(item);
+    if (!Array.isArray(parsed)) return defaultValue;
 
-    if (key === "cinemate_watched" && Array.isArray(parsed)) {
+    if (key === "cinemate_watched") {
       const migrated = parsed.map((item) => {
-        if (!item.watchedAt) {
+        if (item && !item.watchedAt) {
           return {
             ...item,
             watchedAt: new Date().toISOString(),

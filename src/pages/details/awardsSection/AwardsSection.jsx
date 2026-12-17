@@ -158,7 +158,7 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
                         <div className="awardHeader">
                           <div className="awardName">{award.award}</div>
                           <div
-                            className={`awardResult ${award.result.toLowerCase()}`}
+                            className={`awardResult ${(award.result || "").toLowerCase()}`}
                           >
                             {award.result}
                           </div>

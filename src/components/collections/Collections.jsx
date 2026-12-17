@@ -6,16 +6,21 @@ import "./style.scss";
 
 const Collections = ({ data, loading }) => {
   const { url } = useSelector((state) => state.home);
+  const items = Array.isArray(data) ? data : [];
+
+  if (!loading && items.length === 0) return null;
 
   return (
     <div className="collections">
       <ContentWrapper>
         <div className="sectionHeading">Collections</div>
         <div className="collectionsList">
-          {data?.map((item) => (
+          {items.map((item) => (
             <div key={item.id} className="collectionItem">
               <div className="backdrop">
-                <Img src={url.backdrop + item.backdrop_path} />
+                {item.backdrop_path && url?.backdrop && (
+                  <Img src={url.backdrop + item.backdrop_path} />
+                )}
               </div>
               <div className="title">{item.name}</div>
               <div className="partCount">{item.parts?.length || 0} Movies</div>

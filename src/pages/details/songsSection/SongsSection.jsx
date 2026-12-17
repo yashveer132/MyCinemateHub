@@ -66,8 +66,8 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
           ]);
 
           if (isMounted) {
-            setSoundtracks(albumResults);
-            setTracks(trackResults);
+            setSoundtracks(Array.isArray(albumResults) ? albumResults : []);
+            setTracks(Array.isArray(trackResults) ? trackResults : []);
           }
         } catch (error) {
           console.error("[SOUNDTRACK] Failed to load soundtracks:", error);
@@ -128,7 +128,7 @@ const SongsSection = ({ mediaTitle, movieDetails }) => {
   };
 
   const isOfficialChannel = (channelTitle) => {
-    const official = channelTitle.toLowerCase();
+    const official = (channelTitle || "").toLowerCase();
     return (
       official.includes("official") ||
       official.includes("vevo") ||

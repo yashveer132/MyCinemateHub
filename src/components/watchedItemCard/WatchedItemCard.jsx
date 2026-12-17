@@ -19,9 +19,12 @@ const WatchedItemCard = ({ data, mediaType, url }) => {
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showReviewOverlay, setShowReviewOverlay] = useState(false);
 
-  const posterUrl = data.poster_path
-    ? url.poster + data.poster_path
-    : PosterFallback;
+  if (!data) return null;
+
+  const posterUrl =
+    data.poster_path && url?.poster
+      ? url.poster + data.poster_path
+      : PosterFallback;
 
   const hasReview = data.review && data.review.rating > 0;
 
@@ -179,7 +182,10 @@ const WatchedItemCard = ({ data, mediaType, url }) => {
           <div className="textBlock">
             <span className="title">{data.title || data.name}</span>
             <span className="date">
-              Watched {dayjs(data.watchedAt).format("MMM D, YYYY")}
+              Watched{" "}
+              {data.watchedAt && dayjs(data.watchedAt).isValid()
+                ? dayjs(data.watchedAt).format("MMM D, YYYY")
+                : "Recently"}
             </span>
           </div>
         </div>

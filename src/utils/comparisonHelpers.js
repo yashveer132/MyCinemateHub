@@ -285,9 +285,12 @@ export const computeVerdictScorecard = ({
     mediaType = "movie",
     seasonStats1 = null,
     seasonStats2 = null,
-}) => {
-    const comp1 = getCompositeScore(item1.vote_average, imdb1);
-    const comp2 = getCompositeScore(item2.vote_average, imdb2);
+} = {}) => {
+    if (!item1 || !item2) {
+        return { score1: 0, score2: 0, winner: "tie", categories: [] };
+    }
+    const comp1 = getCompositeScore(item1?.vote_average, imdb1);
+    const comp2 = getCompositeScore(item2?.vote_average, imdb2);
 
     const rt1 = parseRottenTomatoes(imdb1?.additionalRatings?.rottenTomatoes);
     const rt2 = parseRottenTomatoes(imdb2?.additionalRatings?.rottenTomatoes);
@@ -411,7 +414,8 @@ export const buildRadarData = ({
     awards1,
     awards2,
     mediaType = "movie",
-}) => {
+} = {}) => {
+    if (!item1 || !item2) return [];
     const normPair = (v1, v2) => {
         const a = Number(v1) || 0;
         const b = Number(v2) || 0;

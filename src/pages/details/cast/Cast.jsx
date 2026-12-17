@@ -71,7 +71,7 @@ const Cast = ({ data, loading }) => {
               )}
               <div className="listItems" ref={carouselContainer}>
                 {data.map((item) => {
-                  let imgUrl = item.profile_path
+                  let imgUrl = item.profile_path && url?.profile
                     ? url.profile + item.profile_path
                     : avatar;
                   return (

@@ -79,14 +79,16 @@ const DetailsBanner = ({ video, crew }) => {
         <>
           {!!data && (
             <React.Fragment>
-              <div className="backdrop-img">
-                <Img src={url.backdrop + data.backdrop_path} />
-              </div>
+              {data.backdrop_path && url?.backdrop && (
+                <div className="backdrop-img">
+                  <Img src={url.backdrop + data.backdrop_path} />
+                </div>
+              )}
               <div className="opacity-layer"></div>
               <ContentWrapper>
                 <div className="content">
                   <div className="left">
-                    {data.poster_path ? (
+                    {data.poster_path && url?.backdrop ? (
                       <Img
                         className="posterImg"
                         src={url.backdrop + data.poster_path}
@@ -97,9 +99,11 @@ const DetailsBanner = ({ video, crew }) => {
                   </div>
                   <div className="right">
                     <div className="title">
-                      {`${data.name || data.title} (${dayjs(
-                        data?.first_air_date || data?.release_date,
-                      ).format("YYYY")})`}
+                      {`${data.name || data.title}${
+                        releaseDate && dayjs(releaseDate).isValid()
+                          ? ` (${dayjs(releaseDate).format("YYYY")})`
+                          : ""
+                      }`}
                     </div>
                     <div className="subtitle">{data.tagline}</div>
 

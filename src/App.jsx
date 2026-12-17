@@ -32,14 +32,26 @@ function App() {
   }, []);
 
   const fetchApiConfig = () => {
-    fetchDataFromApi("/configuration").then((res) => {
-      const url = {
-        backdrop: res.images.secure_base_url + "w1280",
-        poster: res.images.secure_base_url + "w500",
-        profile: res.images.secure_base_url + "w185",
-      };
-      dispatch(getApiConfiguration(url));
-    });
+    fetchDataFromApi("/configuration")
+      .then((res) => {
+        const baseUrl =
+          res?.images?.secure_base_url || "https://image.tmdb.org/t/p/";
+        const url = {
+          backdrop: baseUrl + "w1280",
+          poster: baseUrl + "w500",
+          profile: baseUrl + "w185",
+        };
+        dispatch(getApiConfiguration(url));
+      })
+      .catch(() => {
+        dispatch(
+          getApiConfiguration({
+            backdrop: "https://image.tmdb.org/t/p/w1280",
+            poster: "https://image.tmdb.org/t/p/w500",
+            profile: "https://image.tmdb.org/t/p/w185",
+          })
+        );
+      });
   };
 
   const genresCall = async () => {

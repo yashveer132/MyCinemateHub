@@ -151,7 +151,7 @@ const VideosSection = ({ data, loading, movieDetails }) => {
   };
 
   const isOfficialChannel = (channelTitle) => {
-    const official = channelTitle.toLowerCase();
+    const official = (channelTitle || "").toLowerCase();
     return (
       official.includes("official") ||
       official.includes("vevo") ||

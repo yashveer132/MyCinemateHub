@@ -339,19 +339,20 @@ export const fetchAllAwards = async ({
   mediaType = "movie",
   tmdbId = null,
   imdbId = null,
-}) => {
+} = {}) => {
   const [omdbResult, wikidataAwards] = await Promise.all([
     fetchAwardsFromOMDb(title, year, mediaType, imdbId),
     fetchAwardsFromWikidata({ tmdbId, imdbId, mediaType }),
   ]);
 
-  const awards =
-    wikidataAwards.length > 0 ? wikidataAwards : omdbResult.awards;
+  const safeWikidata = Array.isArray(wikidataAwards) ? wikidataAwards : [];
+  const safeOmdbAwards = Array.isArray(omdbResult?.awards) ? omdbResult.awards : [];
+  const awards = safeWikidata.length > 0 ? safeWikidata : safeOmdbAwards;
 
-  const summaryText = omdbResult.raw
+  const summaryText = omdbResult?.raw
     ? omdbResult.raw
-    : wikidataAwards.length > 0
-      ? `${wikidataAwards.filter((a) => a.result === "Won").length} wins & ${wikidataAwards.filter((a) => a.result === "Nominated").length} nominations`
+    : safeWikidata.length > 0
+      ? `${safeWikidata.filter((a) => a.result === "Won").length} wins & ${safeWikidata.filter((a) => a.result === "Nominated").length} nominations`
       : null;
 
   return {
@@ -360,7 +361,7 @@ export const fetchAllAwards = async ({
   };
 };
 
-export const groupAwardsByType = (awards) => {
+export const groupAwardsByType = (awards = []) => {
   const grouped = {
     Oscar: [],
     "Golden Globe": [],
@@ -369,7 +370,8 @@ export const groupAwardsByType = (awards) => {
     Other: [],
   };
 
-  awards.forEach((award) => {
+  (Array.isArray(awards) ? awards : []).forEach((award) => {
+    if (!award) return;
     const type = award.type || "Other";
     if (grouped[type]) {
       grouped[type].push(award);
@@ -381,14 +383,15 @@ export const groupAwardsByType = (awards) => {
   return grouped;
 };
 
-export const getAwardsSummary = (awards) => {
+export const getAwardsSummary = (awards = []) => {
   const summary = {
     totalWins: 0,
     totalNominations: 0,
     byType: {},
   };
 
-  awards.forEach((award) => {
+  (Array.isArray(awards) ? awards : []).forEach((award) => {
+    if (!award) return;
     const count = award.count || 1;
     if (award.result === "Won") summary.totalWins += count;
     else if (award.result === "Nominated") summary.totalNominations += count;

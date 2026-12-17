@@ -158,7 +158,7 @@ const WatchProvidersPage = () => {
   const currentProviders = (
     mediaType === "movie" ? movieProviders : tvProviders
   ).filter((provider) =>
-    provider.provider_name.toLowerCase().includes(searchTerm.toLowerCase())
+    (provider.provider_name || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const totalPages = Math.ceil(currentProviders.length / providersPerPage);
@@ -232,21 +232,29 @@ const WatchProvidersPage = () => {
             Select a Provider in {selectedRegionName}
           </h2>
           <div className="providersGrid">
-            {paginatedProviders.map((provider) => (
-              <div
-                key={provider.provider_id}
-                className={`providerCard ${selectedProvider === provider.provider_id ? "selected" : ""
-                  }`}
-                onClick={() => onProviderSelect(provider.provider_id)}
-              >
-                <img
-                  src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
-                  alt={provider.provider_name}
-                  className="providerLogo"
-                />
-                <span className="providerName">{provider.provider_name}</span>
+            {paginatedProviders.length > 0 ? (
+              paginatedProviders.map((provider) => (
+                <div
+                  key={provider.provider_id}
+                  className={`providerCard ${selectedProvider === provider.provider_id ? "selected" : ""
+                    }`}
+                  onClick={() => onProviderSelect(provider.provider_id)}
+                >
+                  {provider.logo_path && (
+                    <img
+                      src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
+                      alt={provider.provider_name}
+                      className="providerLogo"
+                    />
+                  )}
+                  <span className="providerName">{provider.provider_name}</span>
+                </div>
+              ))
+            ) : (
+              <div className="noProvidersFound" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "32px 16px", color: "rgba(255,255,255,0.65)" }}>
+                No streaming providers found{searchTerm ? ` matching "${searchTerm}"` : ""}.
               </div>
-            ))}
+            )}
           </div>
 
           {totalPages > 1 && (

@@ -38,7 +38,7 @@ const SwitchTabs = ({ data, onTabChange }) => {
   return (
     <div className="switchingTabs" ref={containerRef}>
       <div className="tabItems">
-        {data.map((tab, index) => (
+        {(Array.isArray(data) ? data : []).map((tab, index) => (
           <span
             key={index}
             className={`tabItem ${selectedTab === index ? "active" : ""}`}

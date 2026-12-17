@@ -22,7 +22,8 @@ const VerdictScorecard = ({
         }
     };
 
-    const { score1, score2, winner, categories } = scorecard;
+    if (!scorecard) return null;
+    const { score1 = 0, score2 = 0, winner = "tie", categories = [] } = scorecard;
 
     return (
         <div className="verdictWrapper">

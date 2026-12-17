@@ -8,23 +8,24 @@ import "./personCard.scss";
 const personCache = new Map();
 
 const PersonCard = ({ person, onClick }) => {
+  const personId = person?.id;
   const [details, setDetails] = useState(() => {
-    const cached = personCache.get(person.id);
+    const cached = personId ? personCache.get(personId) : null;
     return cached?.details || null;
   });
   const [credits, setCredits] = useState(() => {
-    const cached = personCache.get(person.id);
+    const cached = personId ? personCache.get(personId) : null;
     return cached?.credits || null;
   });
   const [isLoading, setIsLoading] = useState(() => {
-    return !personCache.has(person.id);
+    return personId ? !personCache.has(personId) : false;
   });
 
   useEffect(() => {
     let mounted = true;
-    const id = person.id;
+    const id = personId;
 
-    if (personCache.has(id)) {
+    if (!id || personCache.has(id)) {
       return;
     }
 
@@ -51,7 +52,9 @@ const PersonCard = ({ person, onClick }) => {
     return () => {
       mounted = false;
     };
-  }, [person.id]);
+  }, [personId]);
+
+  if (!person) return null;
 
   const imgUrl = person.profile_path
     ? `https://image.tmdb.org/t/p/w185${person.profile_path}`

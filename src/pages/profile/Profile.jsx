@@ -328,23 +328,23 @@ const Profile = () => {
             <div className="aiInsightsContent">
               <div className="insightsSummary">
                 <h3>Your Taste Overview</h3>
-                <p className="summaryText">{aiData.insights.summary}</p>
+                <p className="summaryText">{aiData?.insights?.summary}</p>
                 <div className="tasteBadges">
-                  {(aiData.insights.tasteProfile?.vibe || []).map((v) => (
+                  {(aiData?.insights?.tasteProfile?.vibe || []).map((v) => (
                     <span key={v} className="badge">
                       {v}
                     </span>
                   ))}
-                  {aiData.insights.tasteProfile?.pace && (
+                  {aiData?.insights?.tasteProfile?.pace && (
                     <span className="badge subtle">
                       Pace: {aiData.insights.tasteProfile.pace}
                     </span>
                   )}
                 </div>
-                {!!(aiData.insights.topGenres || []).length && (
+                {!!(aiData?.insights?.topGenres || []).length && (
                   <div className="topGenres">
                     <span className="label">Top genres:</span>
-                    {(aiData.insights.topGenres || []).slice(0, 5).map((g) => (
+                    {(aiData?.insights?.topGenres || []).slice(0, 5).map((g) => (
                       <span key={g} className="genre">
                         {g}
                       </span>
@@ -353,8 +353,8 @@ const Profile = () => {
                 )}
               </div>
 
-              {(aiData.insights.creatorLeanings?.directors?.length > 0 ||
-                aiData.insights.creatorLeanings?.actors?.length > 0) && (
+              {(aiData?.insights?.creatorLeanings?.directors?.length > 0 ||
+                aiData?.insights?.creatorLeanings?.actors?.length > 0) && (
                   <div className="creatorLeanings">
                     {aiData.insights.creatorLeanings?.directors?.length > 0 && (
                       <div className="creatorGroup">

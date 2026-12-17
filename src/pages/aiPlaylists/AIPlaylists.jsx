@@ -653,7 +653,7 @@ const AIPlaylists = () => {
                         <h4>{playlist.name}</h4>
                         <p>{playlist.query}</p>
                         <small>
-                          {playlist.items.length} items • {playlist.mediaType} •{" "}
+                          {(playlist.items || []).length} items • {playlist.mediaType} •{" "}
                           {new Date(playlist.createdAt).toLocaleDateString()}
                         </small>
                       </div>

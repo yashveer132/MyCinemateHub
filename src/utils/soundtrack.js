@@ -49,8 +49,8 @@ export const searchSoundtrackAlbums = async (
           : null;
 
         let type = "Soundtrack Album";
-        const titleLower = release.title.toLowerCase();
-        const artistLower = artist.toLowerCase();
+        const titleLower = (release.title || "").toLowerCase();
+        const artistLower = (artist || "").toLowerCase();
 
         const isScore =
           titleLower.includes("score") ||

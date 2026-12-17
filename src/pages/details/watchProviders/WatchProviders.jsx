@@ -156,9 +156,11 @@ const WatchProviders = ({ allResults, genres }) => {
               <div className="providers">
                 {data.flatrate.map((provider) => (
                   <div key={provider.provider_id} className="provider">
-                    <Img
-                      src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
-                    />
+                    {provider.logo_path && (
+                      <Img
+                        src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
+                      />
+                    )}
                     <span>{provider.provider_name}</span>
                   </div>
                 ))}
@@ -175,9 +177,11 @@ const WatchProviders = ({ allResults, genres }) => {
               <div className="providers">
                 {data.rent.map((provider) => (
                   <div key={provider.provider_id} className="provider">
-                    <Img
-                      src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
-                    />
+                    {provider.logo_path && (
+                      <Img
+                        src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
+                      />
+                    )}
                     <span>{provider.provider_name}</span>
                   </div>
                 ))}
@@ -194,9 +198,11 @@ const WatchProviders = ({ allResults, genres }) => {
               <div className="providers">
                 {data.buy.map((provider) => (
                   <div key={provider.provider_id} className="provider">
-                    <Img
-                      src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
-                    />
+                    {provider.logo_path && (
+                      <Img
+                        src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
+                      />
+                    )}
                     <span>{provider.provider_name}</span>
                   </div>
                 ))}
@@ -213,9 +219,11 @@ const WatchProviders = ({ allResults, genres }) => {
               <div className="providers">
                 {freeOrAds.map((provider) => (
                   <div key={provider.provider_id} className="provider">
-                    <Img
-                      src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
-                    />
+                    {provider.logo_path && (
+                      <Img
+                        src={`https://image.tmdb.org/t/p/original${provider.logo_path}`}
+                      />
+                    )}
                     <span>{provider.provider_name}</span>
                   </div>
                 ))}

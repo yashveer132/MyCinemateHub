@@ -81,6 +81,7 @@ const setPersistentCache = (key, data) => {
 };
 
 export const fetchAwardsData = async (data) => {
+  if (!data?.id) return { awards: [], summary: null, isComplete: true, source: "none" };
   const cacheKey = `${data.id}_${data.media_type || "movie"}`;
 
   const cachedData = getPersistentCache(cacheKey);
@@ -93,7 +94,7 @@ export const fetchAwardsData = async (data) => {
     ) {
       try {
         localStorage.removeItem(CACHE_PREFIX + cacheKey);
-      } catch (e) {}
+      } catch (e) { }
     } else {
       return {
         ...cachedData,
@@ -171,7 +172,7 @@ export const fetchWikidataBackground = async (
         (localAward) =>
           localAward.award.toLowerCase() === wikiAward.award.toLowerCase() &&
           localAward.category.toLowerCase() ===
-            wikiAward.category.toLowerCase(),
+          wikiAward.category.toLowerCase(),
       );
       if (!exists) {
         mergedAwards.push(wikiAward);

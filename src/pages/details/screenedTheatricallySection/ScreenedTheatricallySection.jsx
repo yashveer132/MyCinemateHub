@@ -42,12 +42,12 @@ const ScreenedTheatricallySection = ({ id }) => {
         </div>
         {!loading ? (
           <div className="screeningsList">
-            {data?.results
-              ?.sort(
+            {[...(data?.results || [])]
+              .sort(
                 (a, b) =>
                   new Date(a.first_air_date) - new Date(b.first_air_date)
               )
-              ?.map((episode) => (
+              .map((episode) => (
                 <div key={episode.id} className="screeningItem">
                   <div className="episodePoster">
                     {episode.still_path ? (
@@ -69,7 +69,9 @@ const ScreenedTheatricallySection = ({ id }) => {
                     <div className="episodeTitle">{episode.name}</div>
                     <div className="screeningDate">
                       Screened:{" "}
-                      {dayjs(episode.first_air_date).format("MMMM D, YYYY")}
+                      {episode.first_air_date && dayjs(episode.first_air_date).isValid()
+                        ? dayjs(episode.first_air_date).format("MMMM D, YYYY")
+                        : "TBA"}
                     </div>
                     {episode.overview && (
                       <div className="episodeOverview">

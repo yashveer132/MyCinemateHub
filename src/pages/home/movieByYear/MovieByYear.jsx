@@ -85,7 +85,7 @@ const MovieByYear = () => {
 
       const results = await Promise.all(fetchPromises);
 
-      const allMovies = results.flatMap((result) => result.results || []);
+      const allMovies = results.flatMap((result) => result?.results || []);
       const uniqueMovies = Array.from(
         new Map(allMovies.map((movie) => [movie.id, movie])).values()
       );

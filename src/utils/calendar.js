@@ -5,7 +5,7 @@ export const generateGoogleCalendarLink = ({
   startDate,
   endDate,
   allDay = true,
-}) => {
+} = {}) => {
   const baseUrl = "https://calendar.google.com/calendar/render";
 
   const formatCalendarDate = (dateStr, allDayEvent) => {

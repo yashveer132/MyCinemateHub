@@ -557,13 +557,14 @@ const SearchPeople = () => {
             )}
           </>
         )}
-        {!currentLoading && urlQuery && currentData?.results?.length === 0 && (
+        {!currentLoading && (!currentData || currentData?.results?.length === 0) && (
           <div className="noResultsCard">
             <div className="noResultsIcon">🔍</div>
             <div className="noResultsText">No people found</div>
             <div className="noResultsSubtext">
-              We couldn't find any people matching "{urlQuery}". Try adjusting
-              your search terms or check for typos.
+              {urlQuery
+                ? `We couldn't find any people matching "${urlQuery}". Try adjusting your search terms or check for typos.`
+                : "Could not load people right now. Please try again later."}
             </div>
           </div>
         )}

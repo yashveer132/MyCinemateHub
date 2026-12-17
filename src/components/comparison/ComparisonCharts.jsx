@@ -43,7 +43,7 @@ const ComparisonCharts = ({
     seasonChartData = null,
     seasonMatrixData = null,
 }) => {
-    if (!seasonChartData || seasonChartData.length === 0) return null;
+    if (!Array.isArray(seasonChartData) || seasonChartData.length === 0) return null;
 
     return (
         <div className="cmpChartsSection">
@@ -111,7 +111,7 @@ const ComparisonCharts = ({
                                         <div className="seasonMatchup">
                                             <div className="sSide">
                                                 <span className={`sScore ${win1 ? "win1" : ""}`}>
-                                                    {s1 !== null ? `★ ${s1.toFixed(1)}` : "—"}
+                                                    {typeof s1 === "number" ? `★ ${s1.toFixed(1)}` : "—"}
                                                 </span>
                                                 <span className="sMeta">
                                                     {row.eps1 ? `${row.eps1} eps` : "N/A"}
@@ -120,7 +120,7 @@ const ComparisonCharts = ({
                                             <span className="sVs">VS</span>
                                             <div className="sSide">
                                                 <span className={`sScore ${win2 ? "win2" : ""}`}>
-                                                    {s2 !== null ? `★ ${s2.toFixed(1)}` : "—"}
+                                                    {typeof s2 === "number" ? `★ ${s2.toFixed(1)}` : "—"}
                                                 </span>
                                                 <span className="sMeta">
                                                     {row.eps2 ? `${row.eps2} eps` : "N/A"}

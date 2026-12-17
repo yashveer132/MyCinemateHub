@@ -97,7 +97,7 @@ const Collection = () => {
 
       <div className="carouselSection">
         <Carousel
-          data={collection.parts?.sort((a, b) => {
+          data={[...(collection.parts || [])].sort((a, b) => {
             const dateA = a.release_date
               ? dayjs(a.release_date)
               : dayjs("9999-12-31");

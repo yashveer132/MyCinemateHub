@@ -44,6 +44,8 @@ const PlaylistMixerBar = ({
   isExpanded,
   onToggleExpand,
 }) => {
+  if (!mixer) return null;
+
   const hasActiveFilters =
     mixer.mood !== "" ||
     mixer.era !== "all" ||

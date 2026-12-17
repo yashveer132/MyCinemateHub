@@ -15,6 +15,8 @@ const SharedDnaSection = ({
     const { url } = useSelector((state) => state.home);
     const logoBase = url?.poster || "https://image.tmdb.org/t/p/w200";
 
+    if (!item1 || !item2) return null;
+
     const title1 = item1.title || item1.name;
     const title2 = item2.title || item2.name;
 

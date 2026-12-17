@@ -7,6 +7,8 @@ import PosterFallback from "../../assets/no-poster.png";
 import "./comparison.scss";
 
 export const UniqueVibes = ({ item1, item2, mediaType = "movie" }) => {
+    if (!item1 || !item2) return null;
+
     const kw1 = getKeywords(item1, mediaType);
     const kw2 = getKeywords(item2, mediaType);
 

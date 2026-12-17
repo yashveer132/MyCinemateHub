@@ -166,37 +166,43 @@ const MovieCollections = () => {
         )}
 
         {!loading ? (
-          <div className="collectionsCarousel" ref={carouselContainer}>
-            {collections.map((collection) => (
-              <div
-                key={collection.id}
-                className="collectionCard"
-                onClick={() => handleCollectionClick(collection.id)}
-              >
-                <div className="posterBlock">
-                  {collection.poster_path && url?.poster ? (
-                    <Img src={url.poster + collection.poster_path} />
-                  ) : collection.backdrop_path && url?.backdrop ? (
-                    <Img src={url.backdrop + collection.backdrop_path} />
-                  ) : (
-                    <div className="noImage">
-                      <span>No Image</span>
+          collections.length > 0 ? (
+            <div className="collectionsCarousel" ref={carouselContainer}>
+              {collections.map((collection) => (
+                <div
+                  key={collection.id}
+                  className="collectionCard"
+                  onClick={() => handleCollectionClick(collection.id)}
+                >
+                  <div className="posterBlock">
+                    {collection.poster_path && url?.poster ? (
+                      <Img src={url.poster + collection.poster_path} />
+                    ) : collection.backdrop_path && url?.backdrop ? (
+                      <Img src={url.backdrop + collection.backdrop_path} />
+                    ) : (
+                      <div className="noImage">
+                        <span>No Image</span>
+                      </div>
+                    )}
+                    <div className="overlay">
+                      <div className="viewDetails">View Collection</div>
                     </div>
-                  )}
-                  <div className="overlay">
-                    <div className="viewDetails">View Collection</div>
+                  </div>
+                  <div className="textBlock">
+                    <div className="title">{collection.name}</div>
+                    <div className="movieCount">
+                      {(collection.parts || []).length}{" "}
+                      {(collection.parts || []).length === 1 ? "Movie" : "Movies"}
+                    </div>
                   </div>
                 </div>
-                <div className="textBlock">
-                  <div className="title">{collection.name}</div>
-                  <div className="movieCount">
-                    {collection.parts.length}{" "}
-                    {collection.parts.length === 1 ? "Movie" : "Movies"}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="emptyCollections">
+              <span>No collections available at the moment</span>
+            </div>
+          )
         ) : (
           <div className="loadingSkeleton">
             {skeleton()}

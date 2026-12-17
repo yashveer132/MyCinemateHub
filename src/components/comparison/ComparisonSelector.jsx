@@ -317,7 +317,7 @@ const ComparisonSelector = ({
                     />
                 </div>
 
-                {similarItems.length > 0 && (
+                {Array.isArray(similarItems) && similarItems.length > 0 && (
                     <div className="similarCarouselWrap">
                         <Carousel
                             title="Similar Genre Picks"

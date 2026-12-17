@@ -75,7 +75,8 @@ const PlaylistGridView = ({
             ? Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="plCardSkeleton skeleton" />
               ))
-            : items.map((item, idx) => {
+            : Array.isArray(items) && items.length > 0
+              ? items.map((item, idx) => {
                 const mt = item.media_type || (mediaType === "tv" ? "tv" : "movie");
                 const title = item.title || item.name;
                 const date = item.release_date || item.first_air_date;
@@ -142,7 +143,12 @@ const PlaylistGridView = ({
                     </div>
                   </div>
                 );
-              })}
+              })
+              : (
+                <div className="emptyPlaylistState" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "32px 16px", color: "rgba(255,255,255,0.65)" }}>
+                  No titles match your current playlist filters.
+                </div>
+              )}
         </div>
       )}
     </div>

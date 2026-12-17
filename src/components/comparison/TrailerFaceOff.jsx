@@ -3,11 +3,11 @@ import { getBestTrailer } from "../../utils/comparisonHelpers";
 import "./comparison.scss";
 
 const TrailerFaceOff = ({ item1, item2 }) => {
-    const trailer1 = getBestTrailer(item1);
-    const trailer2 = getBestTrailer(item2);
+    const trailer1 = item1 ? getBestTrailer(item1) : null;
+    const trailer2 = item2 ? getBestTrailer(item2) : null;
     const [activeSide, setActiveSide] = useState(trailer1 ? 1 : 2);
 
-    if (!trailer1 && !trailer2) return null;
+    if (!item1 || !item2 || (!trailer1 && !trailer2)) return null;
 
     const title1 = item1.title || item1.name;
     const title2 = item2.title || item2.name;

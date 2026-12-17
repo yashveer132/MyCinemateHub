@@ -13,8 +13,9 @@ const CircleRating = ({
     const R = parseFloat(rawRating);
     const v = parseInt(count);
 
-    if (isNaN(R) || isNaN(v) || v <= 0) {
-      return typeof rawRating === "number" ? rawRating.toFixed(1) : rawRating;
+    if (isNaN(R)) return "N/A";
+    if (isNaN(v) || v <= 0) {
+      return R.toFixed(1);
     }
 
     const m = 100;
@@ -25,12 +26,13 @@ const CircleRating = ({
   };
 
   const displayRating = getWeightedRating(rating, voteCount);
+  const parsedRaw = parseFloat(rating);
 
   const tooltipContent = voteCount ? (
     <div className="rating-tooltip">
       <div className="rating-type">Weighted Score</div>
       <div className="rating-value">{displayRating}</div>
-      <div className="rating-raw">Raw: {parseFloat(rating).toFixed(1)}</div>
+      <div className="rating-raw">Raw: {isNaN(parsedRaw) ? "N/A" : parsedRaw.toFixed(1)}</div>
       <div className="vote-count">{voteCount.toLocaleString()} votes</div>
     </div>
   ) : null;

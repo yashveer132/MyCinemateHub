@@ -21,7 +21,9 @@ const ReviewDisplay = ({ review, movieData, onEdit, onDelete }) => {
   }
 
   const handleDelete = () => {
-    onDelete(movieData.id);
+    if (movieData?.id != null) {
+      onDelete(movieData.id);
+    }
     setShowDeleteConfirm(false);
   };
 

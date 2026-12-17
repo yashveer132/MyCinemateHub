@@ -87,6 +87,8 @@ const LatestVideos = () => {
           .filter((video) => video !== null)
           .slice(0, 20);
         setVideos(validVideos);
+      } else {
+        setVideos([]);
       }
     } catch (error) {
       console.error("Error fetching videos:", error);

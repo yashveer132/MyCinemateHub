@@ -838,7 +838,7 @@ const MovieComparison = () => {
                           <div key={index} className="awardItem">
                             <div className="awardName">{award.award}</div>
                             <div
-                              className={`awardResult ${award.result.toLowerCase()}`}
+                              className={`awardResult ${(award.result || "").toLowerCase()}`}
                             >
                               {award.result}
                             </div>
@@ -865,7 +865,7 @@ const MovieComparison = () => {
                           <div key={index} className="awardItem">
                             <div className="awardName">{award.award}</div>
                             <div
-                              className={`awardResult ${award.result.toLowerCase()}`}
+                              className={`awardResult ${(award.result || "").toLowerCase()}`}
                             >
                               {award.result}
                             </div>

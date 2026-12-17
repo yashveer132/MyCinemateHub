@@ -7,8 +7,8 @@ const Genres = ({ data }) => {
 
   return (
     <div className="genres">
-      {data?.map((g) => {
-        if (!genres[g]?.name) return null;
+      {(Array.isArray(data) ? data : []).map((g) => {
+        if (!genres?.[g]?.name) return null;
         return (
           <div key={g} className="genre">
             {genres[g].name}

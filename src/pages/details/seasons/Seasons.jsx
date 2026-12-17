@@ -109,7 +109,7 @@ const Seasons = ({ data, loading }) => {
                       <div className="seasonPoster">
                         <Img
                           src={
-                            season.poster_path
+                            season.poster_path && url?.poster
                               ? url.poster + season.poster_path
                               : "/placeholder-season.jpg"
                           }
