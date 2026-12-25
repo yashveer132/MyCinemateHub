@@ -1,10 +1,12 @@
 @import "../../../mixins.scss";
 
 @keyframes pulse {
+
   0%,
   100% {
     opacity: 1;
   }
+
   50% {
     opacity: 0.5;
   }
@@ -39,11 +41,9 @@
         color: rgba(255, 255, 255, 0.9);
         line-height: 1.6;
         font-style: italic;
-        background: linear-gradient(
-          135deg,
-          rgba(255, 215, 0, 0.1) 0%,
-          rgba(255, 215, 0, 0.05) 100%
-        );
+        background: linear-gradient(135deg,
+            rgba(255, 215, 0, 0.1) 0%,
+            rgba(255, 215, 0, 0.05) 100%);
         border: 1px solid rgba(255, 215, 0, 0.2);
         border-radius: 12px;
         padding: 20px;
@@ -70,15 +70,29 @@
           font-weight: 500;
         }
 
+        .imdbVerifyLink {
+          display: inline-block;
+          margin-top: 8px;
+          font-size: 13px;
+          font-style: normal;
+          font-weight: 600;
+          color: #ffd700;
+          text-decoration: none;
+          transition: opacity 0.2s ease;
+
+          &:hover {
+            opacity: 0.85;
+            text-decoration: underline;
+          }
+        }
+
         .combinedAwardsSummary {
           .omdbBase {
             margin-bottom: 15px;
             padding: 12px;
-            background: linear-gradient(
-              135deg,
-              rgba(255, 215, 0, 0.1) 0%,
-              rgba(255, 215, 0, 0.05) 100%
-            );
+            background: linear-gradient(135deg,
+                rgba(255, 215, 0, 0.1) 0%,
+                rgba(255, 215, 0, 0.05) 100%);
             border: 1px solid rgba(255, 215, 0, 0.3);
             border-radius: 8px;
             font-size: 16px;
@@ -91,6 +105,41 @@
             color: rgba(255, 255, 255, 0.95);
             line-height: 1.5;
           }
+        }
+      }
+    }
+
+    .awardsFilterBar {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+
+      .filterTab {
+        padding: 8px 18px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(255, 255, 255, 0.78);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.12);
+          color: #fff;
+        }
+
+        &.active {
+          background: var(--gradient);
+          border-color: transparent;
+          color: #fff;
+        }
+
+        &.won.active {
+          background: linear-gradient(135deg, #f59e0b, #d97706);
         }
       }
     }
@@ -138,6 +187,7 @@
           filter: drop-shadow(0 0 12px rgba(255, 42, 116, 0.8));
           color: #ff0055;
           background: rgba(0, 0, 0, 0.85);
+
           @include md {
             background: none;
           }
@@ -149,6 +199,7 @@
 
         &.carouselLeftNav {
           left: -2px;
+
           @include md {
             left: 0;
           }
@@ -156,6 +207,7 @@
 
         &.carouselRighttNav {
           right: -2px;
+
           @include md {
             right: 0;
           }
@@ -173,6 +225,7 @@
 
       -ms-overflow-style: none;
       scrollbar-width: none;
+
       &::-webkit-scrollbar {
         display: none;
       }
@@ -189,11 +242,9 @@
           flex: 0 0 calc(33.333% - 14px);
         }
 
-        background: linear-gradient(
-          135deg,
+        background: linear-gradient(135deg,
           rgba(255, 255, 255, 0.08) 0%,
-          rgba(255, 255, 255, 0.05) 100%
-        );
+          rgba(255, 255, 255, 0.05) 100%);
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 16px;
         padding: 24px;
@@ -227,11 +278,9 @@
 
         &:hover {
           transform: translateY(-8px) scale(1.02);
-          background: linear-gradient(
-            135deg,
-            rgba(255, 255, 255, 0.12) 0%,
-            rgba(255, 255, 255, 0.08) 100%
-          );
+          background: linear-gradient(135deg,
+              rgba(255, 255, 255, 0.12) 0%,
+              rgba(255, 255, 255, 0.08) 100%);
           border-color: rgba(255, 255, 255, 0.2);
           box-shadow:
             0 12px 40px rgba(0, 0, 0, 0.25),
@@ -362,11 +411,9 @@
     justify-content: center;
     padding: 30px;
     text-align: center;
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.08) 0%,
-      rgba(255, 255, 255, 0.05) 100%
-    );
+    background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(255, 255, 255, 0.05) 100%);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 16px;
     margin: 0;

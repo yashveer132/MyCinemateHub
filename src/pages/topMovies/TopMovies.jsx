@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import InfiniteScroll from "react-infinite-scroll-component";
 import Select from "react-select";
@@ -11,7 +11,6 @@ import ContentWrapper from "../../components/contentWrapper/ContentWrapper";
 import MovieCard from "../../components/movieCard/MovieCard";
 import Spinner from "../../components/spinner/Spinner";
 
-let filters = {};
 
 const sortbyData = [
   { value: "vote_average.desc", label: "Rating Descending" },
@@ -77,6 +76,7 @@ const runtimeData = [
 ];
 
 const TopMovies = () => {
+  const filtersRef = useRef({});
   const [data, setData] = useState(null);
   const [pageNum, setPageNum] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -110,7 +110,7 @@ const TopMovies = () => {
 
   const fetchInitialData = () => {
     setLoading(true);
-    fetchDataFromApi(`/discover/movie`, filters)
+    fetchDataFromApi(`/discover/movie`, filtersRef.current)
       .then((res) => {
         if (res && res.results) {
           setData(res);
@@ -129,7 +129,7 @@ const TopMovies = () => {
   };
 
   const fetchNextPageData = () => {
-    fetchDataFromApi(`/discover/movie?page=${pageNum}`, filters)
+    fetchDataFromApi(`/discover/movie?page=${pageNum}`, filtersRef.current)
       .then((res) => {
         if (res && res.results) {
           if (data?.results) {
@@ -149,7 +149,7 @@ const TopMovies = () => {
   };
 
   useEffect(() => {
-    filters = {
+    filtersRef.current = {
       sort_by: "vote_average.desc",
       "vote_average.gte": "7",
       "vote_count.gte": "1000",
@@ -173,7 +173,7 @@ const TopMovies = () => {
     setRuntime(null);
 
     if (presetId === "default") {
-      filters = {
+      filtersRef.current = {
         sort_by: "vote_average.desc",
         "vote_average.gte": "7",
         "vote_count.gte": "1000",
@@ -182,7 +182,7 @@ const TopMovies = () => {
       setRating({ value: "7", label: "7+ ⭐ Great" });
       setVoteCount({ value: "1000", label: "1000+ votes (Well-known)" });
     } else if (presetId === "icons") {
-      filters = {
+      filtersRef.current = {
         sort_by: "vote_average.desc",
         "vote_average.gte": "8.2",
         "vote_count.gte": "3000",
@@ -191,7 +191,7 @@ const TopMovies = () => {
       setRating({ value: "8", label: "8+ ⭐ Excellent" });
       setVoteCount({ value: "3000", label: "3000+ votes (Popular)" });
     } else if (presetId === "modern") {
-      filters = {
+      filtersRef.current = {
         sort_by: "vote_average.desc",
         "vote_average.gte": "7.8",
         "vote_count.gte": "1000",
@@ -202,7 +202,7 @@ const TopMovies = () => {
       setRating({ value: "7", label: "7+ ⭐ Great" });
       setVoteCount({ value: "1000", label: "1000+ votes (Well-known)" });
     } else if (presetId === "golden") {
-      filters = {
+      filtersRef.current = {
         sort_by: "vote_average.desc",
         "vote_average.gte": "7.5",
         "vote_count.gte": "500",
@@ -213,7 +213,7 @@ const TopMovies = () => {
       setRating({ value: "7", label: "7+ ⭐ Great" });
       setVoteCount({ value: "500", label: "500+ votes (Moderate)" });
     } else if (presetId === "cult") {
-      filters = {
+      filtersRef.current = {
         sort_by: "vote_average.desc",
         "vote_average.gte": "7.5",
         "vote_count.gte": "200",
@@ -237,9 +237,9 @@ const TopMovies = () => {
     if (action.name === "sortby") {
       setSortby(selectedItems);
       if (action.action !== "clear") {
-        filters.sort_by = selectedItems.value;
+        filtersRef.current.sort_by = selectedItems.value;
       } else {
-        filters.sort_by = "vote_average.desc";
+        filtersRef.current.sort_by = "vote_average.desc";
       }
     }
 
@@ -248,48 +248,48 @@ const TopMovies = () => {
       if (action.action !== "clear") {
         let genreId = selectedItems.map((g) => g.id);
         genreId = JSON.stringify(genreId).slice(1, -1);
-        filters.with_genres = genreId;
+        filtersRef.current.with_genres = genreId;
       } else {
-        delete filters.with_genres;
+        delete filtersRef.current.with_genres;
       }
     }
 
     if (action.name === "rating") {
       setRating(selectedItems);
       if (action.action !== "clear") {
-        filters["vote_average.gte"] = selectedItems.value;
+        filtersRef.current["vote_average.gte"] = selectedItems.value;
       } else {
-        filters["vote_average.gte"] = "7";
+        filtersRef.current["vote_average.gte"] = "7";
       }
     }
 
     if (action.name === "voteCount") {
       setVoteCount(selectedItems);
-      delete filters["vote_count.lte"];
+      delete filtersRef.current["vote_count.lte"];
       if (action.action !== "clear") {
-        filters["vote_count.gte"] = selectedItems.value;
+        filtersRef.current["vote_count.gte"] = selectedItems.value;
       } else {
-        filters["vote_count.gte"] = "200";
+        filtersRef.current["vote_count.gte"] = "200";
       }
     }
 
     if (action.name === "language") {
       setLanguage(selectedItems);
       if (action.action !== "clear") {
-        filters.with_original_language = selectedItems.value;
+        filtersRef.current.with_original_language = selectedItems.value;
       } else {
-        delete filters.with_original_language;
+        delete filtersRef.current.with_original_language;
       }
     }
 
     if (action.name === "certification") {
       setCertification(selectedItems);
       if (action.action !== "clear") {
-        filters.certification_country = "US";
-        filters.certification = selectedItems.value;
+        filtersRef.current.certification_country = "US";
+        filtersRef.current.certification = selectedItems.value;
       } else {
-        delete filters.certification_country;
-        delete filters.certification;
+        delete filtersRef.current.certification_country;
+        delete filtersRef.current.certification;
       }
     }
 
@@ -297,15 +297,15 @@ const TopMovies = () => {
       setRuntime(selectedItems);
       if (action.action !== "clear") {
         const [min, max] = selectedItems.value.split("-");
-        filters["with_runtime.gte"] = min;
+        filtersRef.current["with_runtime.gte"] = min;
         if (max !== "999") {
-          filters["with_runtime.lte"] = max;
+          filtersRef.current["with_runtime.lte"] = max;
         } else {
-          delete filters["with_runtime.lte"];
+          delete filtersRef.current["with_runtime.lte"];
         }
       } else {
-        delete filters["with_runtime.gte"];
-        delete filters["with_runtime.lte"];
+        delete filtersRef.current["with_runtime.gte"];
+        delete filtersRef.current["with_runtime.lte"];
       }
     }
 
@@ -319,16 +319,16 @@ const TopMovies = () => {
     if (type === "from") {
       setFromYear(value);
       if (value) {
-        filters["primary_release_date.gte"] = `${value}-01-01`;
+        filtersRef.current["primary_release_date.gte"] = `${value}-01-01`;
       } else {
-        delete filters["primary_release_date.gte"];
+        delete filtersRef.current["primary_release_date.gte"];
       }
     } else {
       setToYear(value);
       if (value) {
-        filters["primary_release_date.lte"] = `${value}-12-31`;
+        filtersRef.current["primary_release_date.lte"] = `${value}-12-31`;
       } else {
-        delete filters["primary_release_date.lte"];
+        delete filtersRef.current["primary_release_date.lte"];
       }
     }
     setActivePreset(null);

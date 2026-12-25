@@ -1,6 +1,74 @@
 import axios from "axios";
+import dayjs from "dayjs";
 
 const WIKIDATA_SPARQL_API = "https://query.wikidata.org/sparql";
+
+const UNRELEASED_STATUSES = new Set([
+  "rumored",
+  "planned",
+  "in production",
+  "post production",
+]);
+
+const isUnreleasedTitle = (releaseDate, status) => {
+  if (status && UNRELEASED_STATUSES.has(status.toLowerCase())) {
+    return true;
+  }
+  if (releaseDate && dayjs(releaseDate).isValid()) {
+    return dayjs(releaseDate).isAfter(dayjs(), "day");
+  }
+  return false;
+};
+
+const normalizeTitle = (title) => {
+  if (!title) return "";
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+const extractSequelNumber = (normTitle) => {
+  const wordToNum = {
+    one: "1", i: "1",
+    two: "2", ii: "2",
+    three: "3", iii: "3",
+    four: "4", iv: "4",
+    five: "5", v: "5",
+    six: "6", vi: "6",
+  };
+  const partMatch = normTitle.match(
+    /\b(?:part|chapter|vol|volume)\s+(\d+|one|two|three|four|five|six|i|ii|iii|iv|v|vi)\b/,
+  );
+  if (partMatch) {
+    return wordToNum[partMatch[1]] || partMatch[1];
+  }
+  const trailingMatch = normTitle.match(/\b(\d+|ii|iii|iv|v|vi)$/);
+  if (trailingMatch) {
+    return wordToNum[trailingMatch[1]] || trailingMatch[1];
+  }
+  return null;
+};
+
+const titlesMatchStrict = (actualTitle, expectedTitle) => {
+  if (!actualTitle || !expectedTitle) return true;
+  const norm1 = normalizeTitle(actualTitle);
+  const norm2 = normalizeTitle(expectedTitle);
+  if (!norm1 || !norm2) return true;
+  if (norm1 === norm2) return true;
+
+  const seq1 = extractSequelNumber(norm1);
+  const seq2 = extractSequelNumber(norm2);
+  if (seq1 !== seq2) return false;
+
+  const words1 = norm1.split(" ");
+  const words2 = norm2.split(" ");
+  const commonWords = words1.filter((w) => words2.includes(w));
+  const overlapRatio =
+    commonWords.length / Math.max(words1.length, words2.length);
+  return overlapRatio >= 0.7;
+};
 
 const classifyAwardType = (label) => {
   const lower = (label || "").toLowerCase();
@@ -37,6 +105,8 @@ export const fetchAwardsFromWikidata = async ({
   tmdbId,
   imdbId,
   mediaType = "movie",
+  title = null,
+  year = null,
 }) => {
   const filters = [];
   if (tmdbId) {
@@ -55,8 +125,10 @@ export const fetchAwardsFromWikidata = async ({
       : filters.map((f) => `{ ${f} }`).join(" UNION ");
 
   const sparql = `
-    SELECT DISTINCT ?awardLabel ?result ?pointInTime WHERE {
+    SELECT DISTINCT ?filmLabel ?pubDate ?filmImdbId ?awardLabel ?result ?pointInTime WHERE {
       ${unionClause}
+      OPTIONAL { ?film wdt:P577 ?pubDate. }
+      OPTIONAL { ?film wdt:P345 ?filmImdbId. }
       {
         ?film p:P166 ?stmt.
         ?stmt ps:P166 ?award.
@@ -90,9 +162,25 @@ export const fetchAwardsFromWikidata = async ({
       const result = row.result?.value;
       if (!rawLabel || /^Q\d+$/.test(rawLabel) || !result) return;
 
+      const filmImdbId = row.filmImdbId?.value;
+      if (imdbId && filmImdbId && filmImdbId !== imdbId) return;
+
+      const filmLabel = row.filmLabel?.value;
+      if (title && filmLabel && !/^Q\d+$/.test(filmLabel)) {
+        if (!titlesMatchStrict(filmLabel, title)) return;
+      }
+
+      const pubDateVal = row.pubDate?.value;
+      if (year && pubDateVal) {
+        const pubYear = new Date(pubDateVal).getUTCFullYear();
+        if (!Number.isNaN(pubYear) && Math.abs(pubYear - year) > 2) return;
+      }
+
       const dateVal = row.pointInTime?.value;
-      const year = dateVal ? new Date(dateVal).getUTCFullYear() : null;
-      const validYear = year && !Number.isNaN(year) ? year : "";
+      const awardYear = dateVal ? new Date(dateVal).getUTCFullYear() : null;
+      const validYear = awardYear && !Number.isNaN(awardYear) ? awardYear : "";
+
+      if (year && validYear && validYear < year) return;
 
       const sig = `${rawLabel.toLowerCase()}_${result}_${validYear}`;
       if (seen.has(sig)) return;
@@ -321,9 +409,33 @@ export const fetchAwardsFromOMDb = async (
     }
 
     const response = await axios.get(baseUrl, { params, timeout: 5000 });
+    const data = response.data;
 
-    if (response.data?.Response === "True" && response.data?.Awards) {
-      return parseOMDbAwards(response.data.Awards, year);
+    if (data?.Response === "True" && data?.Awards) {
+      if (imdbId && data.imdbID && data.imdbID !== imdbId) {
+        return { awards: [], totalWins: 0, totalNominations: 0, raw: null };
+      }
+
+      const expectedOmdbType = mediaType === "tv" ? "series" : "movie";
+      if (data.Type && data.Type !== expectedOmdbType) {
+        return { awards: [], totalWins: 0, totalNominations: 0, raw: null };
+      }
+
+      if (title && data.Title && !titlesMatchStrict(data.Title, title)) {
+        return { awards: [], totalWins: 0, totalNominations: 0, raw: null };
+      }
+
+      if (year && data.Year) {
+        const omdbYear = parseInt(String(data.Year).slice(0, 4), 10);
+        if (!Number.isNaN(omdbYear) && Math.abs(omdbYear - year) > 1) {
+          return { awards: [], totalWins: 0, totalNominations: 0, raw: null };
+        }
+      }
+
+      return {
+        ...parseOMDbAwards(data.Awards, year),
+        imdbId: data.imdbID || imdbId || null,
+      };
     }
 
     return { awards: [], totalWins: 0, totalNominations: 0, raw: null };
@@ -339,15 +451,35 @@ export const fetchAllAwards = async ({
   mediaType = "movie",
   tmdbId = null,
   imdbId = null,
+  releaseDate = null,
+  status = null,
 } = {}) => {
+  if (isUnreleasedTitle(releaseDate, status)) {
+    return {
+      awards: [],
+      summary: null,
+      unreleased: true,
+      source: null,
+    };
+  }
+
   const [omdbResult, wikidataAwards] = await Promise.all([
     fetchAwardsFromOMDb(title, year, mediaType, imdbId),
-    fetchAwardsFromWikidata({ tmdbId, imdbId, mediaType }),
+    fetchAwardsFromWikidata({ tmdbId, imdbId, mediaType, title, year }),
   ]);
 
   const safeWikidata = Array.isArray(wikidataAwards) ? wikidataAwards : [];
   const safeOmdbAwards = Array.isArray(omdbResult?.awards) ? omdbResult.awards : [];
   const awards = safeWikidata.length > 0 ? safeWikidata : safeOmdbAwards;
+
+  const source =
+    safeWikidata.length > 0 && safeOmdbAwards.length > 0
+      ? "Wikidata & OMDb"
+      : safeWikidata.length > 0
+        ? "Wikidata"
+        : safeOmdbAwards.length > 0
+          ? "OMDb"
+          : null;
 
   const summaryText = omdbResult?.raw
     ? omdbResult.raw
@@ -358,6 +490,9 @@ export const fetchAllAwards = async ({
   return {
     awards,
     summary: summaryText,
+    unreleased: false,
+    source,
+    imdbId: imdbId || omdbResult?.imdbId || null,
   };
 };
 

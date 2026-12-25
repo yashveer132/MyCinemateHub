@@ -80,6 +80,26 @@ const normalizeTitle = (title) => {
     .trim();
 };
 
+const extractSequelNumber = (normTitle) => {
+  const wordToNum = {
+    one: "1", i: "1",
+    two: "2", ii: "2",
+    three: "3", iii: "3",
+    four: "4", iv: "4",
+    five: "5", v: "5",
+    six: "6", vi: "6",
+  };
+  const partMatch = normTitle.match(/\b(?:part|chapter|vol|volume)\s+(\d+|one|two|three|four|five|six|i|ii|iii|iv|v|vi)\b/);
+  if (partMatch) {
+    return wordToNum[partMatch[1]] || partMatch[1];
+  }
+  const trailingMatch = normTitle.match(/\b(\d+|ii|iii|iv|v|vi)$/);
+  if (trailingMatch) {
+    return wordToNum[trailingMatch[1]] || trailingMatch[1];
+  }
+  return null;
+};
+
 const titlesMatch = (omdbTitle, expectedTitle) => {
   if (!omdbTitle || !expectedTitle) return true;
   const norm1 = normalizeTitle(omdbTitle);
@@ -87,14 +107,17 @@ const titlesMatch = (omdbTitle, expectedTitle) => {
   if (!norm1 || !norm2) return true;
 
   if (norm1 === norm2) return true;
-  if (norm1.includes(norm2) || norm2.includes(norm1)) return true;
+
+  const seq1 = extractSequelNumber(norm1);
+  const seq2 = extractSequelNumber(norm2);
+  if (seq1 !== seq2) return false;
 
   const words1 = norm1.split(" ");
   const words2 = norm2.split(" ");
   const commonWords = words1.filter((w) => words2.includes(w));
   const overlapRatio =
     commonWords.length / Math.max(words1.length, words2.length);
-  return overlapRatio >= 0.5;
+  return overlapRatio >= 0.7;
 };
 
 const extractApiKey = (token) => {

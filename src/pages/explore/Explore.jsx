@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import InfiniteScroll from "react-infinite-scroll-component";
 import Select from "react-select";
@@ -11,7 +11,6 @@ import ContentWrapper from "../../components/contentWrapper/ContentWrapper";
 import MovieCard from "../../components/movieCard/MovieCard";
 import Spinner from "../../components/spinner/Spinner";
 
-let filters = {};
 
 const getSortByData = (mediaType) => [
   { value: "popularity.desc", label: "Popularity Descending" },
@@ -108,6 +107,7 @@ const runtimeData = {
 };
 
 const Explore = () => {
+  const filtersRef = useRef({});
   const [data, setData] = useState(null);
   const [pageNum, setPageNum] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -136,7 +136,7 @@ const Explore = () => {
 
   const fetchInitialData = () => {
     setLoading(true);
-    fetchDataFromApi(`/discover/${mediaType}`, filters)
+    fetchDataFromApi(`/discover/${mediaType}`, filtersRef.current)
       .then((res) => {
         if (res && res.results) {
           setData(res);
@@ -155,7 +155,7 @@ const Explore = () => {
   };
 
   const fetchNextPageData = () => {
-    fetchDataFromApi(`/discover/${mediaType}?page=${pageNum}`, filters)
+    fetchDataFromApi(`/discover/${mediaType}?page=${pageNum}`, filtersRef.current)
       .then((res) => {
         if (res && res.results) {
           if (data?.results) {
@@ -194,7 +194,7 @@ const Explore = () => {
 
   useEffect(() => {
     const { dateKey, today, oneYearAgo } = getDefaultDateWindow(mediaType);
-    filters = {
+    filtersRef.current = {
       sort_by: "popularity.desc",
       [`${dateKey}.gte`]: oneYearAgo,
       [`${dateKey}.lte`]: today,
@@ -228,7 +228,7 @@ const Explore = () => {
     setRuntime(null);
 
     if (presetId === "latest") {
-      filters = {
+      filtersRef.current = {
         sort_by: "popularity.desc",
         [`${dateKey}.gte`]: oneYearAgo,
         [`${dateKey}.lte`]: today,
@@ -237,7 +237,7 @@ const Explore = () => {
       setRating(null);
       setVoteCount(null);
     } else if (presetId === "acclaimed") {
-      filters = {
+      filtersRef.current = {
         sort_by: "vote_average.desc",
         "vote_average.gte": "8",
         "vote_count.gte": "500",
@@ -247,7 +247,7 @@ const Explore = () => {
       setRating({ value: "8", label: "8+ ⭐ Excellent" });
       setVoteCount({ value: "500", label: "500+ votes (Well-known)" });
     } else if (presetId === "gems") {
-      filters = {
+      filtersRef.current = {
         sort_by: "vote_average.desc",
         "vote_average.gte": "7.4",
         "vote_count.gte": "80",
@@ -259,7 +259,7 @@ const Explore = () => {
       setVoteCount({ value: "100", label: "100+ votes (Some reviews)" });
     } else if (presetId === "quick") {
       const maxMin = mediaType === "tv" ? "35" : "100";
-      filters = {
+      filtersRef.current = {
         sort_by: "popularity.desc",
         "vote_count.gte": "100",
         "with_runtime.lte": maxMin,
@@ -271,7 +271,7 @@ const Explore = () => {
     }
     setActivePreset(null);
     setSpotlight(null);
-    delete filters["vote_count.lte"];
+    delete filtersRef.current["vote_count.lte"];
     setPageNum(1);
     fetchInitialData();
   };
@@ -289,23 +289,23 @@ const Explore = () => {
         mediaType === "tv" ? "first_air_date" : "primary_release_date";
       setSortby(selectedItems);
       if (action.action !== "clear") {
-        filters.sort_by = selectedItems.value;
+        filtersRef.current.sort_by = selectedItems.value;
         if (!fromYear && selectedItems.value !== "popularity.desc") {
-          delete filters[`${dateKey}.gte`];
+          delete filtersRef.current[`${dateKey}.gte`];
         }
         if (
           (selectedItems.value === "vote_average.desc" ||
             selectedItems.value === "vote_average.asc") &&
           !voteCount
         ) {
-          filters["vote_count.gte"] = 200;
+          filtersRef.current["vote_count.gte"] = 200;
         } else if (!voteCount) {
-          delete filters["vote_count.gte"];
+          delete filtersRef.current["vote_count.gte"];
         }
       } else {
-        delete filters.sort_by;
+        delete filtersRef.current.sort_by;
         if (!voteCount) {
-          delete filters["vote_count.gte"];
+          delete filtersRef.current["vote_count.gte"];
         }
       }
     }
@@ -315,52 +315,52 @@ const Explore = () => {
       if (action.action !== "clear") {
         let genreId = selectedItems.map((g) => g.id);
         genreId = JSON.stringify(genreId).slice(1, -1);
-        filters.with_genres = genreId;
+        filtersRef.current.with_genres = genreId;
       } else {
-        delete filters.with_genres;
+        delete filtersRef.current.with_genres;
       }
     }
 
     if (action.name === "rating") {
       setRating(selectedItems);
       if (action.action !== "clear") {
-        filters["vote_average.gte"] = selectedItems.value;
+        filtersRef.current["vote_average.gte"] = selectedItems.value;
       } else {
-        delete filters["vote_average.gte"];
+        delete filtersRef.current["vote_average.gte"];
       }
     }
 
     if (action.name === "voteCount") {
       setVoteCount(selectedItems);
       if (action.action !== "clear") {
-        filters["vote_count.gte"] = selectedItems.value;
+        filtersRef.current["vote_count.gte"] = selectedItems.value;
       } else if (
         sortby?.value === "vote_average.desc" ||
         sortby?.value === "vote_average.asc"
       ) {
-        filters["vote_count.gte"] = 200;
+        filtersRef.current["vote_count.gte"] = 200;
       } else {
-        delete filters["vote_count.gte"];
+        delete filtersRef.current["vote_count.gte"];
       }
     }
 
     if (action.name === "language") {
       setLanguage(selectedItems);
       if (action.action !== "clear") {
-        filters.with_original_language = selectedItems.value;
+        filtersRef.current.with_original_language = selectedItems.value;
       } else {
-        delete filters.with_original_language;
+        delete filtersRef.current.with_original_language;
       }
     }
 
     if (action.name === "certification") {
       setCertification(selectedItems);
       if (action.action !== "clear") {
-        filters.certification_country = "US";
-        filters.certification = selectedItems.value;
+        filtersRef.current.certification_country = "US";
+        filtersRef.current.certification = selectedItems.value;
       } else {
-        delete filters.certification_country;
-        delete filters.certification;
+        delete filtersRef.current.certification_country;
+        delete filtersRef.current.certification;
       }
     }
 
@@ -368,15 +368,15 @@ const Explore = () => {
       setRuntime(selectedItems);
       if (action.action !== "clear") {
         const [min, max] = selectedItems.value.split("-");
-        filters["with_runtime.gte"] = min;
+        filtersRef.current["with_runtime.gte"] = min;
         if (max !== "999") {
-          filters["with_runtime.lte"] = max;
+          filtersRef.current["with_runtime.lte"] = max;
         } else {
-          delete filters["with_runtime.lte"];
+          delete filtersRef.current["with_runtime.lte"];
         }
       } else {
-        delete filters["with_runtime.gte"];
-        delete filters["with_runtime.lte"];
+        delete filtersRef.current["with_runtime.gte"];
+        delete filtersRef.current["with_runtime.lte"];
       }
     }
 
@@ -389,30 +389,30 @@ const Explore = () => {
       setFromYear(value);
       if (value) {
         if (mediaType === "tv") {
-          filters["first_air_date.gte"] = `${value}-01-01`;
+          filtersRef.current["first_air_date.gte"] = `${value}-01-01`;
         } else {
-          filters["primary_release_date.gte"] = `${value}-01-01`;
+          filtersRef.current["primary_release_date.gte"] = `${value}-01-01`;
         }
       } else {
         if (mediaType === "tv") {
-          delete filters["first_air_date.gte"];
+          delete filtersRef.current["first_air_date.gte"];
         } else {
-          delete filters["primary_release_date.gte"];
+          delete filtersRef.current["primary_release_date.gte"];
         }
       }
     } else {
       setToYear(value);
       if (value) {
         if (mediaType === "tv") {
-          filters["first_air_date.lte"] = `${value}-12-31`;
+          filtersRef.current["first_air_date.lte"] = `${value}-12-31`;
         } else {
-          filters["primary_release_date.lte"] = `${value}-12-31`;
+          filtersRef.current["primary_release_date.lte"] = `${value}-12-31`;
         }
       } else {
         if (mediaType === "tv") {
-          delete filters["first_air_date.lte"];
+          delete filtersRef.current["first_air_date.lte"];
         } else {
-          delete filters["primary_release_date.lte"];
+          delete filtersRef.current["primary_release_date.lte"];
         }
       }
     }

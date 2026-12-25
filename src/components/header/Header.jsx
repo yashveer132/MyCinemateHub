@@ -38,10 +38,6 @@ const Header = () => {
     return false;
   };
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location]);
-
   const controlNavbar = () => {
     if (window.scrollY > 200) {
       if (window.scrollY > lastScrollY && !mobileMenu) {
@@ -128,9 +124,8 @@ const Header = () => {
             TV Shows
           </li>
           <li
-            className={`menuItem dropdown ${
-              isActive("top-rated") ? "active" : ""
-            }`}
+            className={`menuItem dropdown ${isActive("top-rated") ? "active" : ""
+              }`}
             onMouseEnter={() => !mobileMenu && setShowTopRatedDropdown(true)}
             onMouseLeave={() => !mobileMenu && setShowTopRatedDropdown(false)}
             onClick={() =>

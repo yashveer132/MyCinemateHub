@@ -12,6 +12,7 @@ import { fetchAllAwards, groupAwardsByType } from "../../../utils/awardsApi";
 const AwardsSection = ({ movieDetails, mediaType }) => {
   const [awardsData, setAwardsData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [activeFilter, setActiveFilter] = useState("all");
 
   const carouselContainer = useRef();
   const [showLeftArrow, setShowLeftArrow] = useState(false);
@@ -31,6 +32,8 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
 
     const loadAwards = async () => {
       if (movieDetails && movieDetails.id) {
+        setAwardsData(null);
+        setActiveFilter("all");
         setLoading(true);
         try {
           const title = movieDetails.title || movieDetails.name;
@@ -42,12 +45,20 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
           const imdbId =
             movieDetails.external_ids?.imdb_id || movieDetails.imdb_id || null;
 
-          const { awards: fetchedAwards, summary } = await fetchAllAwards({
+          const {
+            awards: fetchedAwards,
+            summary,
+            unreleased,
+            source,
+            imdbId: resolvedImdbId,
+          } = await fetchAllAwards({
             title,
             year: releaseYear,
             mediaType: mediaType || "movie",
             tmdbId: movieDetails.id,
             imdbId,
+            releaseDate,
+            status: movieDetails.status,
           });
 
           const awardsWithIds = fetchedAwards.map((award, index) => ({
@@ -61,7 +72,9 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
             awards: awardsWithIds,
             summary,
             grouped: groupAwardsByType(awardsWithIds),
-            source: "Wikidata & OMDb",
+            unreleased: Boolean(unreleased),
+            source,
+            imdbId: resolvedImdbId || imdbId,
           });
           setLoading(false);
         } catch (error) {
@@ -95,7 +108,7 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
         window.removeEventListener("resize", checkScrollPosition);
       };
     }
-  }, [awardsData, loading]);
+  }, [awardsData, loading, activeFilter]);
 
   const navigate = (direction) => {
     const container = carouselContainer.current;
@@ -123,12 +136,23 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
   };
 
   const awardsList = awardsData?.awards || [];
+  const wonCount = awardsList.filter((a) => a.result === "Won").length;
+  const nominatedCount = awardsList.filter((a) => a.result === "Nominated").length;
+  const filteredAwards =
+    activeFilter === "all"
+      ? awardsList
+      : awardsList.filter(
+        (a) => (a.result || "").toLowerCase() === activeFilter,
+      );
 
   return (
     <div className="awardsSection">
       <ContentWrapper>
         <div className="sectionHeading">
           {mediaType === "tv" ? "🏆 TV Awards" : "🏆 Movie Awards"}
+          {awardsData?.source && awardsList.length > 0 && (
+            <span className="dataSource">Verified via {awardsData.source}</span>
+          )}
         </div>
         {!loading ? (
           awardsData && awardsList && awardsList.length > 0 ? (
@@ -139,10 +163,47 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
                     <div className="omdbAwardsSummary">
                       {awardsData.summary}
                     </div>
+                    {awardsData.imdbId && /^tt\d+$/.test(awardsData.imdbId) && (
+                      <a
+                        className="imdbVerifyLink"
+                        href={`https://www.imdb.com/title/${awardsData.imdbId}/awards/`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        View full breakdown on IMDb ↗
+                      </a>
+                    )}
                   </div>
                 </div>
               )}
-              {awardsList && awardsList.length > 0 && (
+              <div className="awardsFilterBar">
+                <button
+                  type="button"
+                  className={`filterTab ${activeFilter === "all" ? "active" : ""}`}
+                  onClick={() => setActiveFilter("all")}
+                >
+                  All ({awardsList.length})
+                </button>
+                {wonCount > 0 && (
+                  <button
+                    type="button"
+                    className={`filterTab won ${activeFilter === "won" ? "active" : ""}`}
+                    onClick={() => setActiveFilter("won")}
+                  >
+                    Won ({wonCount})
+                  </button>
+                )}
+                {nominatedCount > 0 && (
+                  <button
+                    type="button"
+                    className={`filterTab nominated ${activeFilter === "nominated" ? "active" : ""}`}
+                    onClick={() => setActiveFilter("nominated")}
+                  >
+                    Nominated ({nominatedCount})
+                  </button>
+                )}
+              </div>
+              {filteredAwards.length > 0 && (
                 <div className="awardsCarouselWrapper">
                   <BsFillArrowLeftCircleFill
                     className={`carouselLeftNav arrow ${!showLeftArrow ? "disabled" : ""}`}
@@ -153,7 +214,7 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
                     onClick={() => navigate("right")}
                   />
                   <div className="awardsList" ref={carouselContainer}>
-                    {awardsList.map((award) => (
+                    {filteredAwards.map((award) => (
                       <div key={award.id} className="awardItem">
                         <div className="awardHeader">
                           <div className="awardName">{award.award}</div>
@@ -186,11 +247,18 @@ const AwardsSection = ({ movieDetails, mediaType }) => {
           ) : (
             <div className="awardsEmpty">
               <div className="noAwards">
-                <div className="noAwardsIcon">🏆</div>
-                <div className="noAwardsText">No awards data available</div>
+                <div className="noAwardsIcon">
+                  {awardsData?.unreleased ? "🗓️" : "🏆"}
+                </div>
+                <div className="noAwardsText">
+                  {awardsData?.unreleased
+                    ? "Not yet released"
+                    : "No awards data available"}
+                </div>
                 <div className="noAwardsSubtext">
-                  No verified award records found for this{" "}
-                  {mediaType === "tv" ? "TV show" : "movie"}
+                  {awardsData?.unreleased
+                    ? "Verified award records will appear after release"
+                    : `No verified award records found for this ${mediaType === "tv" ? "TV show" : "movie"}`}
                 </div>
               </div>
             </div>
